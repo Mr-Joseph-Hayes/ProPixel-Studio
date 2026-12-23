@@ -1,6 +1,6 @@
 import { _electron } from 'playwright'; import path from 'node:path'; import fs from 'node:fs'; import os from 'node:os';
 export const ROOT = path.resolve(import.meta.dirname, '..'); export const SAMPLES = process.env.PP_SAMPLES || '/tmp/samples'; export const SHOTS = process.env.PP_SHOTS || '/tmp/shots';
-/** Joseph's desk: a main monitor, one on the left, and a portrait one on the right. */
+/** A desk with three monitors: a main monitor, one on the left, and a portrait one on the right. */
 const D = (id, x, y, width, height) => ({ id, label: '', bounds: { x, y, width, height }, workArea: { x, y, width, height: height - 40 }, scaleFactor: 1, displayFrequency: 60 });
 export const DESK = [D(1, 1920, 714, 1920, 1080), D(2, 0, 714, 1920, 1080), D(3, 3840, 0, 1080, 1920)];
 export async function launch(files = [], o = {}) {

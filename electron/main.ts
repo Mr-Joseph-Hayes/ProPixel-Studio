@@ -320,6 +320,12 @@ function ipc() {
   h('temp', async (_e, name: string) => { const d = path.join(app.getPath('temp'), 'propixel'); await fsp.mkdir(d, { recursive: true }); allow(d); return path.join(d, Date.now().toString(36) + '-' + name.replace(/[^\w.-]+/g, '_')); });
   /** Deletes a file that ProPixel made in its own temporary folder, and nothing else. */
   h('discard', async (_e, p: string) => { const d = path.join(app.getPath('temp'), 'propixel'); if (path.dirname(path.resolve(p)) === path.resolve(d)) await fsp.rm(p, { force: true }); });
+  /** Removes the working copy of a recording after the finished file next to it is written. */
+  h('drop-recording', async (_e, p: string) => {
+    const d = path.resolve(process.env.PROPIXEL_DATA_DIR ?? app.getPath('videos'), 'ProPixel'), r = path.resolve(p);
+    if (path.dirname(r) !== d || !/^Recording .*\.mkv$/.test(path.basename(r))) return;
+    if (['.mp4', '.mov'].some((x) => { try { return fs.statSync(r.replace(/\.mkv$/, x)).size > 0; } catch { return false; } })) await fsp.rm(r, { force: true });
+  });
   /** A lasting place for things ProPixel makes, such as recordings: Music, Videos or Pictures, in a ProPixel folder. */
   h('keep', async (_e, kind: 'music' | 'videos' | 'pictures', name: string) => {
     const d = path.join(process.env.PROPIXEL_DATA_DIR ?? app.getPath(kind), 'ProPixel'); await fsp.mkdir(d, { recursive: true }); allow(d);
@@ -394,7 +400,12 @@ function ipc() {
     c.on('close', (code) => (code && !n ? rej(new Error(lastLine(err))) : res({ rate: 8000 / step, data: out.slice(0, n).buffer })));
   }));
 
-  h('screens', async () => (await desktopCapturer.getSources({ types: ['screen', 'window'], thumbnailSize: { width: 320, height: 200 } })).map((s) => ({ id: s.id, name: s.name, thumb: s.thumbnail.toDataURL() })));
+  h('screens', async () => {
+    // The first request after a start can come back empty, so ask again before giving up.
+    let l: Electron.DesktopCapturerSource[] = [];
+    for (let i = 0; i < 6 && !l.length; i++) { if (i) await new Promise((r) => setTimeout(r, 250)); l = await desktopCapturer.getSources({ types: ['screen', 'window'], thumbnailSize: { width: 320, height: 200 } }); }
+    return l.map((s) => ({ id: s.id, name: s.name, thumb: s.thumbnail.toDataURL() }));
+  });
   h('default-viewer', async () => {
     if (process.platform === 'win32') { await shell.openExternal('ms-settings:defaultapps'); return 'settings'; }
     return 'manual';

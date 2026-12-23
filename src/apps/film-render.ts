@@ -41,7 +41,7 @@ export interface Pic { src: CanvasImageSource; w: number; h: number; video?: boo
 type Ctx = OffscreenCanvasRenderingContext2D; const mk = (w: number, h: number) => { const c = new OffscreenCanvas(w, h); return [c, c.getContext('2d') as Ctx] as const; };
 
 /** Removes a screen colour. Works on colour difference, so shadows on the screen go too. */
-class Keyer {
+export class Keyer {
   c = new OffscreenCanvas(8, 8); private gl = this.c.getContext('webgl2', { premultipliedAlpha: true, preserveDrawingBuffer: true })!; private p: WebGLProgram; private t: WebGLTexture;
   constructor() {
     const g = this.gl, p = (this.p = g.createProgram()!); for (const [ty, s] of [[g.VERTEX_SHADER, '#version 300 es\nin vec2 p;out vec2 v;void main(){v=vec2(p.x*.5+.5,.5-p.y*.5);gl_Position=vec4(p,0.,1.);}'], [g.FRAGMENT_SHADER, `#version 300 es
