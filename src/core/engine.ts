@@ -170,7 +170,7 @@ export const FX: FxDef[] = [
   F('sepia', 'Sepia', 'Film', 80, 50, `c=mix(c,vec3(lum(c))*vec3(1.1,.93,.72),A);`),
   F('invert', 'Negative', 'Film', 100, 50, `c=mix(c,1.-c,A);`),
   F('aberration', 'Lens fringing', 'Glitch', 45, 40, `vec2 d=(uv-.5)*(.004+S*.05)*A;c=vec3(t(uv+d).r,c.g,t(uv-d).b);`),
-  F('glitch', 'Glitch', 'Glitch', 50, 50, `float k=floor(time*9.);float r=floor(uv.y*(8.+(1.-S)*60.));float n=hash(vec2(r,k));float o=(n>1.-A*.45)?(hash(vec2(r+3.,k))-.5)*.16*A:0.;c=vec3(t(uv+vec2(o+.006*A,0.)).r,t(uv+vec2(o,0.)).g,t(uv+vec2(o-.006*A,0.)).b);`, { animated: true }),
+  F('glitch', 'Glitch', 'Glitch', 50, 50, `float k=floor(time*9.);float r=floor(uv.y*(8.+(1.-S)*60.));float n=hash(vec2(r,k));float sh=(n>1.-A*.45)?(hash(vec2(r+3.,k))-.5)*.16*A:0.;c=vec3(t(uv+vec2(sh+.006*A,0.)).r,t(uv+vec2(sh,0.)).g,t(uv+vec2(sh-.006*A,0.)).b);`, { animated: true }),
   F('vhs', 'VHS tape', 'Glitch', 60, 50, `float j=(noise(vec2(uv.y*220.,time*24.))-.5)*.006*A;float tr=smoothstep(.0,.03,abs(fract(uv.y-time*.09)-.5)-.47);j+=tr*.02*A;vec3 a=t(uv+vec2(j,0.));vec3 b=t(uv+vec2(j+.008*A,0.));vec3 d=t(uv+vec2(j-.006*A,0.));c=vec3(b.r,a.g,d.b);c=mix(c,vec3(lum(c)),.18*A)*(1.-.12*A*sin(uv.y*1500.))+(hash(uv*900.+time)-.5)*.12*A;`, { animated: true }),
   F('scan', 'Screen lines', 'Glitch', 55, 40, `float n=1./(px.y*(2.+S*8.));c*=1.-A*.6*(.5+.5*sin(uv.y*n*6.28318));c*=1.+A*.2;`),
   F('pixelate', 'Pixelate', 'Stylize', 100, 25, `vec2 g=px*(3.+S*S*110.);vec2 q=(floor(uv/g)+.5)*g;c=mix(c,t(q),A);`),
@@ -224,8 +224,11 @@ export function curveLut(points: [number, number][]): Float32Array {
   return out;
 }
 
+/** Gentle near the centre, with enough reach at the ends for candle light and deep shade. */
+const ease = (v: number) => v * (1 + 1.1 * v * v);
+const unease = (y: number) => { let v = Math.cbrt(y); for (let i = 0; i < 12; i++) v -= (ease(v) - y) / (1 + 3.3 * v * v); return v; };
 export function wbGains(temp: number, tint: number): [number, number, number] {
-  const t = temp / 100, g = tint / 100;
+  const t = ease(temp / 100), g = ease(tint / 100);
   const r = Math.exp(t * 0.32 + g * 0.12), gr = Math.exp(-g * 0.22), b = Math.exp(-t * 0.42 + g * 0.12);
   const y = 0.2126 * r + 0.7152 * gr + 0.0722 * b;
   return [r / y, gr / y, b / y];
@@ -234,7 +237,7 @@ export function wbGains(temp: number, tint: number): [number, number, number] {
 export function solveWb(r: number, g: number, b: number): { temp: number; tint: number } {
   const lr = Math.log(Math.max(r, 1e-5)), lg = Math.log(Math.max(g, 1e-5)), lb = Math.log(Math.max(b, 1e-5));
   const t = (lb - lr) / 0.74, k = (lg - lr - 0.32 * t) / 0.34;
-  const cl = (v: number) => Math.max(-100, Math.min(100, Math.round(v * 1000) / 10));
+  const cl = (v: number) => Math.max(-100, Math.min(100, Math.round(unease(v) * 1000) / 10));
   return { temp: cl(t), tint: cl(k) };
 }
 

@@ -31,5 +31,13 @@
     "mediabunny": "^1.66.8",
     "paper": "^0.17.0",
     "utif2": "^4.1.0"
+  },
+  "scripts": {
+    "icons": "node scripts/icons.mjs",
+    "check": "tsc -p .",
+    "build:web": "node scripts/icons.mjs && vite build",
+    "build:electron": "esbuild electron/main.ts electron/preload.ts --bundle --platform=node --external:electron --outdir=dist-electron --out-extension:.js=.cjs --format=cjs",
+    "build": "npm run build:web && npm run build:electron",
+    "start": "npm run build && electron ."
   }
 }

@@ -132,6 +132,10 @@ function registerProtocols() {
 }
 
 // ---------- Windows ----------
+/** Automated tests describe a monitor arrangement here, so multi-monitor behaviour can be checked on one virtual screen. */
+const FAKE: Electron.Display[] | null = process.env.PROPIXEL_TEST_DISPLAYS ? JSON.parse(process.env.PROPIXEL_TEST_DISPLAYS) : null;
+const allDisplays = () => FAKE ?? screen.getAllDisplays();
+const mainDisplay = () => FAKE?.[0] ?? screen.getPrimaryDisplay();
 interface WinInfo { win: BrowserWindow; role: string; displayId?: number; apps: string[]; ready: boolean; queue: [string, unknown][] }
 const windows = new Map<number, WinInfo>();
 let pendingOpen: string[] = [];
@@ -161,7 +165,7 @@ function openWindow(role: string, query: Record<string, string>, opts: Electron.
 function openBoot() {
   const existing = [...windows.values()].find((w) => w.role === 'boot');
   if (existing) { existing.win.focus(); return; }
-  const wa = screen.getPrimaryDisplay().workArea;
+  const wa = mainDisplay().workArea;
   const width = Math.min(1240, wa.width), height = Math.min(800, wa.height);
   openWindow('boot', {}, { width, height, x: wa.x + Math.round((wa.width - width) / 2), y: wa.y + Math.round((wa.height - height) / 2) });
 }
@@ -175,7 +179,7 @@ function openInApp(appId: string, files: string[], extra: Record<string, unknown
   files.forEach(allowWithFolder);
   const host = [...windows.values()].find((w) => w.apps.includes(appId)) || [...windows.values()].find((w) => w.role === 'workspace');
   if (host) { send(host.win.id, 'open-in-app', { app: appId, files, ...extra }); host.win.show(); host.win.focus(); return; }
-  const wa = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
+  const wa = (FAKE ? mainDisplay() : screen.getDisplayNearestPoint(screen.getCursorScreenPoint())).workArea;
   const win = openWindow('workspace', { apps: appId }, { width: Math.round(wa.width * 0.82), height: Math.round(wa.height * 0.86) }, { apps: [appId] });
   send(win.id, 'open-in-app', { app: appId, files, ...extra });
 }
@@ -224,17 +228,17 @@ function ipc() {
   });
   h('set-apps', (e, apps: string[]) => { const w = windows.get(winOf(e).id); if (w) w.apps = apps; });
   h('displays', () => {
-    const primary = screen.getPrimaryDisplay().id;
-    return screen.getAllDisplays().map((d) => ({ id: d.id, label: d.label || '', bounds: d.bounds, workArea: d.workArea, scale: d.scaleFactor, primary: d.id === primary, hz: d.displayFrequency }));
+    const primary = mainDisplay().id;
+    return allDisplays().map((d) => ({ id: d.id, label: d.label || '', bounds: d.bounds, workArea: d.workArea, scale: d.scaleFactor, primary: d.id === primary, hz: d.displayFrequency }));
   });
   h('launch-layout', async (e, layout: { screens: { display: number; apps: string[] }[]; raw: string }) => {
     const from = winOf(e); const old = [...windows.values()].filter((w) => w.role === 'workspace');
-    const displays = screen.getAllDisplays(); let first: BrowserWindow | null = null;
+    const displays = allDisplays(); let first: BrowserWindow | null = null;
     layout.screens.forEach((s) => {
-      const d = displays.find((x) => x.id === s.display) || screen.getPrimaryDisplay();
+      const d = displays.find((x) => x.id === s.display) || mainDisplay();
       const win = openWindow('workspace', { display: String(s.display), layout: layout.raw }, { ...d.workArea }, { displayId: d.id, apps: s.apps });
-      win.once('ready-to-show', () => win.maximize());
-      if (!first || d.id === screen.getPrimaryDisplay().id) first = win;
+      if (!FAKE) win.once('ready-to-show', () => win.maximize());
+      if (!first || d.id === mainDisplay().id) first = win;
     });
     if (first) { old.forEach((w) => w.win.close()); if (windows.get(from.id)?.role === 'boot') from.close(); (first as BrowserWindow).focus(); }
   });
@@ -253,14 +257,14 @@ function ipc() {
   // Slideshow outputs: one borderless window per chosen monitor.
   let blocker = -1;
   h('show-open', (e, ids: number[]) => {
-    const all = screen.getAllDisplays().filter((d) => ids.includes(d.id));
+    const all = allDisplays().filter((d) => ids.includes(d.id));
     const x0 = Math.min(...all.map((d) => d.bounds.x)), y0 = Math.min(...all.map((d) => d.bounds.y));
     const x1 = Math.max(...all.map((d) => d.bounds.x + d.bounds.width)), y1 = Math.max(...all.map((d) => d.bounds.y + d.bounds.height));
     all.forEach((d, i) => {
       openWindow('show', { index: String(i), count: String(all.length), wall: JSON.stringify({ x: d.bounds.x - x0, y: d.bounds.y - y0, w: x1 - x0, h: y1 - y0 }) },
         { ...d.bounds, frame: false, titleBarOverlay: false, fullscreenable: true, skipTaskbar: i > 0, alwaysOnTop: true, minWidth: 100, minHeight: 100, enableLargerThanScreen: true, hasShadow: false, roundedCorners: false, parent: undefined } as Electron.BrowserWindowConstructorOptions, { displayId: d.id });
     });
-    for (const w of windows.values()) if (w.role === 'show') w.win.once('show', () => { const d = screen.getAllDisplays().find((x) => x.id === w.displayId); if (d) w.win.setBounds(d.bounds); if (process.platform !== 'linux') w.win.setSimpleFullScreen?.(true); });
+    for (const w of windows.values()) if (w.role === 'show') w.win.once('show', () => { const d = allDisplays().find((x) => x.id === w.displayId); if (d) w.win.setBounds(d.bounds); if (process.platform === 'darwin') w.win.setSimpleFullScreen(true); });
     if (blocker < 0) blocker = powerSaveBlocker.start('prevent-display-sleep');
     void e; return all.length;
   });
