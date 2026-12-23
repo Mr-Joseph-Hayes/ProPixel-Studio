@@ -40,6 +40,9 @@ jobs:
       - name: Make the downloads
         if: always()
         run: npx electron-builder --config electron-builder.config.cjs ${{ matrix.flag }} --${{ matrix.arch }} --prepackaged "OS Release Packages/${{ matrix.dir }}" --publish never
+      - name: Pictures from the test
+        if: always() && matrix.exe
+        run: node tests/print-shots.mjs shots 800 launcher arrange iv vv vs1 ph1 fm2 fm3 sn5 il3 wc3
       - uses: actions/upload-artifact@v7
         if: always()
         with: { name: "shots-${{ matrix.name }}", path: shots, if-no-files-found: ignore, retention-days: 7 }
@@ -83,8 +86,17 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: pixel_7_pro
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-front emulated -camera-back emulated
-          script: node tests/android.mjs mobile/android/app/build/outputs/apk/debug/app-debug.apk
+          cores: 4
+          ram-size: 6144M
+          heap-size: 1024M
+          disable-animations: true
+          emulator-options: -no-window -gpu swangle -noaudio -no-boot-anim -camera-front emulated -camera-back emulated
+          script: |
+            (adb logcat -v brief '*:W' > logcat.txt &)
+            node tests/android.mjs mobile/android/app/build/outputs/apk/debug/app-debug.apk || (grep -iE "chromium|crash|lowmemory|fatal|propixel" logcat.txt | tail -60; exit 1)
+      - name: Pictures from the test
+        if: always()
+        run: node tests/print-shots.mjs shots 400
       - uses: actions/upload-artifact@v7
         if: always()
         with: { name: shots-Android, path: shots, if-no-files-found: ignore, retention-days: 7 }
@@ -120,6 +132,9 @@ jobs:
           xcrun simctl spawn "$ID" launchctl list | grep -q studio.propixel.app
       - uses: actions/upload-artifact@v7
         with: { name: package-iPhone, path: "OS Release Packages/*.ipa", retention-days: 7, compression-level: 0 }
+      - name: Pictures from the test
+        if: always()
+        run: node tests/print-shots.mjs shots 400
       - uses: actions/upload-artifact@v7
         if: always()
         with: { name: shots-iPhone, path: shots, if-no-files-found: ignore, retention-days: 7 }

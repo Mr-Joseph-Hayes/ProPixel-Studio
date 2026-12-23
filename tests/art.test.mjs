@@ -1,4 +1,4 @@
-import { openApp, DESK, SAMPLES, shot, wait, check, finish } from './harness.mjs';
+import { openApp, DESK, SAMPLES, SHOTS, shot, wait, check, finish } from './harness.mjs';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 const { app, page, errors } = await openApp('illustrator', [], { displays: DESK });
@@ -128,7 +128,7 @@ await step('export', async () => {
   const p = await out('png', 2);
   const d = fs.readFileSync(p);
   check('PNG at double size', d.readUInt32BE(16) === 2000 && d.readUInt32BE(20) === 2000);
-  fs.copyFileSync(p, '/tmp/shots/il-out.png');
+  fs.copyFileSync(p, SHOTS + '/il-out.png');
   const q = await out('pdf', 1);
   const i = execFileSync('pdfinfo', [q]).toString(),
     im = execFileSync('pdfimages', ['-list', q]).toString().trim().split('\n').length - 2;
@@ -137,7 +137,7 @@ await step('export', async () => {
     /Pages:\s+1\b/.test(i) && /Page size:\s+750 x 750/.test(i) && im === 0,
     i.match(/Page.*/g)?.join() + im,
   );
-  execFileSync('pdftoppm', ['-r', '96', '-png', '-singlefile', q, '/tmp/shots/il-pdf']);
+  execFileSync('pdftoppm', ['-r', '96', '-png', '-singlefile', q, SHOTS + '/il-pdf']);
 });
 await step('save and open', async () => {
   const n = await sel(() => A.all().length);
