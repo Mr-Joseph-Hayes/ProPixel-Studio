@@ -27,10 +27,36 @@ export interface Meta {
 
 const decoder = async (b: BlobPart, type = '') =>
   createImageBitmap(new Blob([b], { type }), { imageOrientation: 'from-image', premultiplyAlpha: 'none', colorSpaceConversion: 'default' });
-let rawPool: LibRawT | null = null;
-async function libraw(): Promise<LibRawT> {
-  return (rawPool ??= new (await import('libraw-wasm')).default());
+/**
+ * One RAW decoder. It holds one file at a time, so jobs take turns, newest first:
+ * when someone flips through a folder, the photo on screen matters more than the ones already passed.
+ */
+class RawLane {
+  private raw: LibRawT | null = null;
+  private jobs: (() => Promise<void>)[] = [];
+  private busy = false;
+  run<T>(f: (raw: LibRawT) => Promise<T>): Promise<T> {
+    return new Promise<T>((res, rej) => {
+      this.jobs.push(async () => {
+        try {
+          this.raw ??= new (await import('libraw-wasm')).default();
+          res(await f(this.raw));
+        } catch (e) {
+          rej(e);
+        }
+      });
+      void this.next();
+    });
+  }
+  private async next() {
+    if (this.busy) return;
+    this.busy = true;
+    for (let j; (j = this.jobs.pop());) await j();
+    this.busy = false;
+  }
 }
+// Previews, fast half-size pictures and full pictures each have their own, so a slow one never holds up a quick one.
+const lanes = { thumb: new RawLane(), quick: new RawLane(), full: new RawLane() };
 
 /** Decodes any supported picture. `quick` favours speed: RAW files are read at half size. */
 export async function loadPicture(r: FileRef, quick = false): Promise<Picture> {
@@ -117,23 +143,22 @@ async function viaFfmpeg(r: FileRef): Promise<Picture> {
 }
 
 export async function loadRaw(r: FileRef, quick: boolean): Promise<Picture> {
-  const raw = await libraw(),
-    buf = new Uint8Array(await bytesOf(r));
   const small = quick || isPhone;
   try {
-    await raw.open(buf.slice(), {
-      useCameraWb: true,
-      useCameraMatrix: 1,
-      outputColor: 1,
-      outputBps: 16,
-      noAutoBright: true,
-      gamm: [1, 1],
-      highlight: 2,
-      halfSize: small,
-      userQual: 3,
-    } as never);
-    const m: any = await raw.metadata(true);
-    const im: any = await raw.imageData();
+    const [m, im]: any[] = await lanes[small ? 'quick' : 'full'].run(async (raw) => {
+      await raw.open(new Uint8Array(await bytesOf(r)), {
+        useCameraWb: true,
+        useCameraMatrix: 1,
+        outputColor: 1,
+        outputBps: 16,
+        noAutoBright: true,
+        gamm: [1, 1],
+        highlight: 2,
+        halfSize: small,
+        userQual: 3,
+      } as never);
+      return [await raw.metadata(true), await raw.imageData()];
+    });
     if (!im?.data?.length) throw new Error('empty');
     const d: Uint16Array = im.data instanceof Uint16Array ? im.data : new Uint16Array(im.data.buffer, im.data.byteOffset, im.data.byteLength >> 1);
     const ch = (im.colors ?? Math.round(d.length / (im.width * im.height))) as 3 | 4;
@@ -148,9 +173,8 @@ export async function loadRaw(r: FileRef, quick: boolean): Promise<Picture> {
       meta: rawMeta(m),
     };
   } catch (e) {
-    const t = await rawThumb(r, buf).catch(() => null);
-    if (t) {
-      const b = await decoder(await t.arrayBuffer());
+    const b = await rawPreview(r).catch(() => null);
+    if (b) {
       return {
         source: b,
         width: b.width,
@@ -162,12 +186,18 @@ export async function loadRaw(r: FileRef, quick: boolean): Promise<Picture> {
     throw new Error('This RAW file could not be read. ' + ((e as Error)?.message ?? ''));
   }
 }
+let lift: Uint16Array | null = null;
 function baseline(d: Uint16Array) {
-  const k = 1.55;
-  for (let i = 0; i < d.length; i++) {
-    const x = (d[i] / 65535) * k;
-    d[i] = (x < 0.7 ? x : 0.7 + (0.3 * (1 - Math.exp(-(x - 0.7) / 0.3))) / (1 - Math.exp(-(k - 0.7) / 0.3))) * 65535;
+  if (!lift) {
+    const k = 1.55;
+    lift = new Uint16Array(65536);
+    for (let i = 0; i < 65536; i++) {
+      const x = (i / 65535) * k;
+      lift[i] = (x < 0.7 ? x : 0.7 + (0.3 * (1 - Math.exp(-(x - 0.7) / 0.3))) / (1 - Math.exp(-(k - 0.7) / 0.3))) * 65535;
+    }
   }
+  const t = lift;
+  for (let i = 0; i < d.length; i++) d[i] = t[d[i]];
 }
 function rawMeta(m: any): Meta {
   const t = m?.shutter ?? 0;
@@ -182,13 +212,37 @@ function rawMeta(m: any): Meta {
   };
 }
 
-let thumbRaw: LibRawT | null = null;
-/** The JPEG that cameras store inside RAW files. Quick to read, used for browsing. */
-export async function rawThumb(r: FileRef, bytes?: Uint8Array): Promise<Blob | null> {
-  thumbRaw ??= new (await import('libraw-wasm')).default();
-  const buf = bytes ?? new Uint8Array(await bytesOf(r));
-  await thumbRaw.open(buf.slice(), {} as never);
-  const t: any = await thumbRaw.thumbnailData();
+const orientation = async (b: ArrayBuffer | Blob): Promise<number> => {
+  try {
+    return (await (await import('exifr')).default.orientation(b)) ?? 0;
+  } catch {
+    return 0;
+  }
+};
+/** The picture that cameras store inside RAW files, the right way up. It appears long before the RAW itself is ready. */
+export async function rawPreview(r: FileRef): Promise<ImageBitmap | null> {
+  const buf = await bytesOf(r),
+    turn = await orientation(buf.slice(0)),
+    t = await rawThumb(buf);
+  if (!t) return null;
+  const b = await decoder(t);
+  // Many cameras save the preview lying on its side and note the turn only in the RAW file.
+  const q = { 3: 180, 6: 90, 8: 270 }[turn] ?? 0;
+  if (!q || (await orientation(t)) > 1 || (q !== 180 && b.height > b.width)) return b;
+  const side = q !== 180,
+    c = new OffscreenCanvas(side ? b.height : b.width, side ? b.width : b.height),
+    x = c.getContext('2d')!;
+  x.translate(c.width / 2, c.height / 2);
+  x.rotate((q * Math.PI) / 180);
+  x.drawImage(b, -b.width / 2, -b.height / 2);
+  b.close();
+  return c.transferToImageBitmap();
+}
+async function rawThumb(buf: ArrayBuffer): Promise<Blob | null> {
+  const t: any = await lanes.thumb.run(async (raw) => {
+    await raw.open(new Uint8Array(buf), {} as never);
+    return raw.thumbnailData();
+  });
   if (!t?.data?.length) return null;
   if (t.format === 'jpeg' || (t.data[0] === 0xff && t.data[1] === 0xd8)) return new Blob([t.data], { type: 'image/jpeg' });
   if (t.width && t.height && t.data.length >= t.width * t.height * 3) {
@@ -294,9 +348,8 @@ async function makeThumb(r: FileRef, size: number): Promise<Blob> {
   let src: CanvasImageSource, w: number, h: number;
   if (r.kind === 'video') ({ src, w, h } = await videoFrame(r));
   else if (r.kind === 'raw') {
-    const t = await rawThumb(r).catch(() => null);
-    if (t) {
-      const b = await decoder(t);
+    const b = await rawPreview(r).catch(() => null);
+    if (b) {
       src = b;
       w = b.width;
       h = b.height;

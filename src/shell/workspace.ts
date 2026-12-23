@@ -1,3 +1,4 @@
+import { loadPicture } from '../core/images';
 import { APPS, AppCtx, AppId, AppInstance, appDef, Command, homeFor, PROJECT_APP } from '../core/apps';
 import { btn, clamp, fail, fill, h, icon, menu, MenuItem, segmented, toast, typing, resizer } from '../core/ui';
 import { logo } from '../core/icons';
@@ -34,7 +35,7 @@ interface Cell {
 }
 
 export async function workspace(host: HTMLElement, q: URLSearchParams) {
-  Object.assign(window, { propixel: { refFromPath, refFromBlob, saveAs } }); // For automation and tests
+  Object.assign(window, { propixel: { refFromPath, refFromBlob, saveAs, loadPicture } }); // For automation and tests
   let layout: Layout | null = q.get('layout') ? JSON.parse(q.get('layout')!) : null;
   const displayId = Number(q.get('display') || 0);
   let screen: Screen = layout?.screens.find((s) => s.display === displayId) ?? {

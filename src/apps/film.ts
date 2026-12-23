@@ -53,6 +53,7 @@ import {
   toggle,
 } from '../core/ui';
 import { exportFilm, Media } from './film-media';
+import { FromNv12, Nv12, setCard } from './film-yuv';
 import { ANIMS, Compositor, FClip, filmLength, FilmDoc, FTrack, Key, prevOf, Prop, soundOf, TitleStyle, Trans, TRANS, valueAt } from './film-render';
 
 const TITLE = (o: Partial<TitleStyle> = {}): TitleStyle => ({
@@ -3184,6 +3185,25 @@ export class FilmApp implements AppInstance {
         ],
       },
     );
+  }
+  /** Sends frames the graphics card way even without one, for tests. */
+  set fastFrames(on: boolean) {
+    setCard(on);
+  }
+  /** Sends one NV12 frame through both converters, for tests. */
+  async roundTrip(b: ArrayBuffer, w: number, h: number) {
+    setCard(true);
+    const a = new FromNv12(),
+      n = Nv12.make(w, h)!,
+      c = new OffscreenCanvas(w, h);
+    c.getContext('2d')!.drawImage(a.show(b, w, h), 0, 0);
+    n.push(c);
+    const out = await n.pull(),
+      rgb = c.getContext('2d')!.getImageData(0, 0, w, h).data;
+    a.dispose();
+    n.dispose();
+    setCard(null);
+    return { out: new Uint8Array(out), rgb };
   }
   async export(id: string, k = 1, fps = this.doc.fps, a = 0, b = filmLength(this.doc), path?: string): Promise<FileRef | null> {
     const p = VIDEO_PRESETS.find((q) => q.id === id) ?? null,

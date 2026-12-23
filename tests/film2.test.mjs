@@ -1,5 +1,6 @@
 import { openApp, DESK, SAMPLES, shot, wait, check, finish } from './harness.mjs';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
+import ffmpeg from 'ffmpeg-static';
 import ffprobe from 'ffprobe-static';
 import fs from 'node:fs';
 const { app, page, errors } = await openApp('film', [], { displays: DESK });
@@ -120,7 +121,7 @@ const exp = async (id, n) => {
   const f = await page.evaluate((n) => window.desktop.call('keep', 'videos', n), n);
   await page.evaluate(([id, f]) => A.export(id, 0.25, 10, 0, 1.5, f), [id, f]);
   const p = probe(f);
-  return { v: p.streams.find((s) => s.codec_type === 'video'), a: p.streams.find((s) => s.codec_type === 'audio'), d: +p.format.duration };
+  return { f, v: p.streams.find((s) => s.codec_type === 'video'), a: p.streams.find((s) => s.codec_type === 'audio'), d: +p.format.duration };
 };
 for (const [id, ext, codec] of [
   ['av1-aom', 'mp4', 'av1'],
@@ -140,5 +141,40 @@ for (const [id, ext, codec] of [
       `${r.v?.codec_name} ${r.v?.pix_fmt} ${r.d} ${r.a?.codec_name}`,
     );
   });
+await step('graphics card frames', async () => {
+  // A soft picture, sent through both converters, has to come back as it was.
+  const d = await page.evaluate(async () => {
+    const w = 640,
+      h = 360,
+      b = new Uint8Array(w * h * 1.5);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) b[y * w + x] = 90 + 50 * Math.sin(x / 23) * Math.cos(y / 17);
+    for (let y = 0; y < h / 2; y++)
+      for (let x = 0; x < w / 2; x++) {
+        b[w * h + y * w + x * 2] = 128 + 18 * Math.sin(x / 19);
+        b[w * h + y * w + x * 2 + 1] = 128 + 18 * Math.cos(y / 15);
+      }
+    const { out } = await A.roundTrip(b.slice().buffer, w, h);
+    let most = 0,
+      sum = 0;
+    out.forEach((v, i) => {
+      const e = Math.abs(v - b[i]);
+      most = Math.max(most, e);
+      sum += e;
+    });
+    return [most, sum / b.length];
+  });
+  check('frames keep their colours on the way to the encoder', d[0] < 7 && d[1] < 0.6, d.join()); // The largest difference is along the outer edge
+  await page.evaluate(() => {
+    A.fastFrames = true;
+  });
+  const r = await exp('share', 'x-fast.mp4');
+  await page.evaluate(() => {
+    A.fastFrames = false;
+  });
+  const slow = await exp('share', 'x-slow.mp4'),
+    s = spawnSync(ffmpeg, ['-hide_banner', '-i', r.f, '-i', slow.f, '-lavfi', '[0:v][1:v]ssim', '-f', 'null', '-']).stderr.toString(),
+    q = +(/All:([\d.]+)/.exec(s)?.[1] ?? 0);
+  check('both ways of exporting look the same', q > 0.985 && r.v.nb_frames === slow.v.nb_frames, `${q} ${r.v.nb_frames} ${slow.v.nb_frames}`);
+});
 await app.close();
 finish(errors);

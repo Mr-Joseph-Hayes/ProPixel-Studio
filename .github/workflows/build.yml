@@ -49,6 +49,10 @@ jobs:
       - name: Make the downloads
         if: always()
         run: npx electron-builder --config electron-builder.config.cjs ${{ matrix.flag }} --${{ matrix.arch }} --prepackaged "OS Release Packages/${{ matrix.dir }}" --publish never
+      - name: Start the one-file version
+        if: always() && runner.os == 'Windows'
+        shell: bash
+        run: node tests/portable.mjs "$(ls 'OS Release Packages'/*Portable.exe)"
       - name: Make the Intel Mac download
         if: always() && runner.os == 'macOS'
         run: |

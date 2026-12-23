@@ -641,6 +641,20 @@ export interface FloatImage {
   height: number;
   channels: 3 | 4;
 }
+/** 0 to 65535 as the graphics card's own 16-bit numbers from 0 to 1. Looking them up is much faster than converting. */
+let halfTable: Uint16Array | null = null;
+function halves() {
+  if (!halfTable) {
+    halfTable = new Uint16Array(65536);
+    for (let i = 1; i < 65536; i++) {
+      const v = i / 65535,
+        e = Math.max(-14, Math.floor(Math.log2(v))),
+        m = Math.round((v / 2 ** e - (e === -14 && v < 2 ** -14 ? 0 : 1)) * 1024);
+      halfTable[i] = (v < 2 ** -14 ? 0 : (e + 15) << 10) + m;
+    }
+  }
+  return halfTable;
+}
 export type Source = TexImageSource | FloatImage;
 const isFloat = (s: Source): s is FloatImage => (s as FloatImage).data instanceof Uint16Array;
 
@@ -782,18 +796,21 @@ export class Engine {
       const levels = Math.floor(Math.log2(Math.max(w, h))) + 1;
       gl.texStorage2D(gl.TEXTURE_2D, levels, gl.RGBA16F, w, h);
       const rows = Math.min(256, h),
-        buf = new Float32Array(w * rows * 4),
+        buf = new Uint16Array(w * rows * 4),
+        half = halves(),
+        one = half[65535],
+        d = s.data,
         n = s.channels;
       for (let y = 0; y < h; y += rows) {
         const r = Math.min(rows, h - y);
         let i = y * w * n;
         for (let k = 0; k < r * w * 4; k += 4, i += n) {
-          buf[k] = s.data[i] / 65535;
-          buf[k + 1] = s.data[i + 1] / 65535;
-          buf[k + 2] = s.data[i + 2] / 65535;
-          buf[k + 3] = 1;
+          buf[k] = half[d[i]];
+          buf[k + 1] = half[d[i + 1]];
+          buf[k + 2] = half[d[i + 2]];
+          buf[k + 3] = one;
         }
-        gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, y, w, r, gl.RGBA, gl.FLOAT, buf, 0);
+        gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, y, w, r, gl.RGBA, gl.HALF_FLOAT, buf, 0);
       }
       gl.generateMipmap(gl.TEXTURE_2D);
       this.params(gl.TEXTURE_2D, gl.LINEAR, gl.LINEAR_MIPMAP_LINEAR);

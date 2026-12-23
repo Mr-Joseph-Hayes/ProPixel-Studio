@@ -736,6 +736,7 @@ function ipc() {
   h('encode-write', async (_e, id: string, data: ArrayBuffer) => {
     const j = jobs.get(id);
     if (!j || j.p.exitCode !== null) throw new Error(j ? lastLine(j.err) : 'Export stopped');
+    j.p.stdin!.setMaxListeners(20);
     if (!j.p.stdin!.write(Buffer.from(data))) await Promise.race([new Promise((r) => j.p.stdin!.once('drain', r)), j.done]);
   });
   h('encode-end', async (_e, id: string) => {
@@ -782,7 +783,7 @@ function ipc() {
     let parts: Buffer[] = [],
       have = 0,
       any = false;
-    const next = async () => {
+    const read = async () => {
       while (have < size) {
         const c = out.read(Math.min(size - have, out.readableLength || 1)) as Buffer | null;
         if (c) {
@@ -801,6 +802,13 @@ function ipc() {
       have = 0;
       any = true;
       return b;
+    };
+    // The window asks for a few frames ahead, so the requests take turns.
+    let turn: Promise<unknown> = Promise.resolve();
+    const next = () => {
+      const r = turn.then(read);
+      turn = r.catch(() => {});
+      return r;
     };
     readers.set(id, { p, next });
   });

@@ -1,5 +1,12 @@
 // Portable packages for Windows, Mac and Linux. Run `npm run tools -- <system> <arch>` first.
 const { execFileSync } = require('node:child_process');
+const fs = require('node:fs');
+const path = require('node:path');
+// electron-builder has no setting for the start of its one-file version, so its template is swapped for ours.
+fs.copyFileSync(
+  path.join(__dirname, 'build/portable.nsi'),
+  path.join(path.dirname(require.resolve('app-builder-lib/package.json')), 'templates/nsis/portable.nsi'),
+);
 const kinds = {
   Image: 'jpg jpeg jfif png webp gif bmp avif tif tiff heic heif psd jxl exr hdr tga dds jp2 svg dng cr2 cr3 nef arw raf rw2 orf pef srw',
   Video: 'mp4 m4v mov mkv webm avi wmv flv mpg mpeg m2ts mts ts 3gp ogv mxf',
@@ -25,7 +32,10 @@ module.exports = {
   ],
   artifactName: 'ProPixel-Studio-${version}-${os}-${arch}.${ext}',
   win: { icon: 'build/icon.ico', target: ['portable', 'zip'] },
-  portable: { artifactName: 'ProPixel-Studio-${version}-Windows-Portable.${ext}', unpackDirName: 'ProPixelStudio-${version}' },
+  portable: {
+    splashImage: 'build/splash.bmp',
+    artifactName: 'ProPixel-Studio-${version}-Windows-Portable.${ext}',
+  },
   linux: {
     icon: 'build/icon.png',
     category: 'AudioVideo',

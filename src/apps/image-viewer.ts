@@ -1,7 +1,7 @@
 import type { AppCtx, AppInstance, Command } from '../core/apps';
 import { adjustPanel, copyLook, histogramView, pasteLook, applyLook } from '../core/adjust';
 import { defaults, Develop, isNeutral, merge, solveWb } from '../core/engine';
-import { loadPicture, Meta, Picture, readMeta, thumb } from '../core/images';
+import { loadPicture, Meta, Picture, rawPreview, readMeta, thumb } from '../core/images';
 import { devOf, libraryReady, markOf, setDev, setMark } from '../core/library';
 import { bus, byName, desktop, FileRef, load, listFolder, modKey, onSetting, pickFiles, pickFolder, siblings, store, urlOf } from '../core/platform';
 import { FILTERS } from '../core/formats';
@@ -169,9 +169,23 @@ export default function mount(ctx: AppCtx): AppInstance {
     note.hidden = true;
     const slow = setTimeout(() => me === seq && stageEl.classList.add('busy'), 180);
     try {
-      let p = await get(r, true);
-      if (me !== seq) return;
       await libraryReady;
+      const ready = get(r, true);
+      if (r.kind === 'raw' && isNeutral(merge(devOf(r)))) {
+        // The camera's own preview first. It is replaced as soon as the RAW is developed.
+        const early = await Promise.race([rawPreview(r).catch(() => null), ready.then(() => null)]);
+        if (me !== seq) return early?.close();
+        if (early) {
+          stage.split = -1;
+          stage.fitMode = 'fit';
+          stage.setPicture({ source: early, width: early.width, height: early.height, linear: false }, defaults());
+          stage.canvas.hidden = false;
+          anim.hidden = true;
+          clearTimeout(slow);
+        }
+      }
+      let p = await ready;
+      if (me !== seq) return;
       dev = merge(devOf(r));
       committed = JSON.stringify(dev);
       undo = [];
@@ -190,7 +204,9 @@ export default function mount(ctx: AppCtx): AppInstance {
         note.hidden = false;
       }
       if (r.kind === 'raw')
-        void get(r)
+        // Only for a photo someone stays on, so flipping through a folder stays quick.
+        void new Promise((q) => setTimeout(q, 250))
+          .then(() => (me === seq ? get(r) : Promise.reject(new Error('passed'))))
           .then((f) => {
             if (me === seq && f.width > p.width) {
               const keep = { s: stage.scale, x: stage.cx, y: stage.cy, m: stage.fitMode },

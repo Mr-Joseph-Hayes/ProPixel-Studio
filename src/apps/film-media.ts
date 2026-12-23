@@ -4,6 +4,7 @@ import type { VideoPreset } from '../core/formats';
 import { mediaInfo } from '../core/media';
 import { desktop, Encoder, ffmpeg, ffmpegBytes, FileRef, saveAs, uid, urlOf } from '../core/platform';
 import { kv } from '../core/kv';
+import { fitsNv12, FromNv12, hasCard, Nv12, tick } from './film-yuv';
 import { Compositor, FClip, FilmDoc, liveAt, Pic, soundOf, srcTime, valueAt } from './film-render';
 
 const HDR = 'zscale=t=linear:npl=120,format=gbrpf32le,zscale=p=bt709,tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv,format=yuv420p';
@@ -232,7 +233,7 @@ interface Reader {
   frame(n: number): Promise<Pic | null>;
   close(): void;
 }
-async function openReader(c: FClip, fps: number, W: number, H: number): Promise<Reader> {
+async function openReader(c: FClip, fps: number, W: number, H: number, yuv: FromNv12 | null): Promise<Reader> {
   const i = await mediaInfo(c.ref!),
     z = Math.max(1, ...(c.kf.s ?? []).map((k) => k[1] / 100), valueAt(c, 's', 0) / 100),
     cover = c.fit === 'fill' || c.crop.l + c.crop.r + c.crop.t + c.crop.b > 0 || (!!c.dev?.crop && c.dev.crop.w < 1);
@@ -248,6 +249,11 @@ async function openReader(c: FClip, fps: number, W: number, H: number): Promise<
     const id = uid('f'),
       untagged = !i.raw?.streams.find((s) => s.codec_type === 'video')?.color_space;
     const alpha = /yuva|rgba|bgra|argb|gbrap|ya8/.test(i.raw?.streams.find((s) => s.codec_type === 'video')?.pix_fmt ?? '');
+    const nv = !alpha && !!yuv,
+      frame = (b: ArrayBuffer) => {
+        if (!nv) return x.putImageData(new ImageData(new Uint8ClampedArray(b), w, h), 0, 0);
+        x.drawImage(yuv!.show(b, w, h), 0, 0);
+      };
     await desktop.call(
       'frames-open',
       id,
@@ -260,19 +266,29 @@ async function openReader(c: FClip, fps: number, W: number, H: number): Promise<
         '0:v:0',
         '-an',
         '-vf',
-        `${i.hdr ? HDR + ',' : ''}setpts=(PTS-STARTPTS)/${c.rate},fps=${fps}:start_time=0,scale=${w}:${h}:flags=bicubic${untagged && i.height >= 720 && !alpha ? ':in_color_matrix=bt709' : ''}`,
+        `${i.hdr ? HDR + ',' : ''}setpts=(PTS-STARTPTS)/${c.rate},fps=${fps}:start_time=0,scale=${w}:${h}:flags=bicubic${untagged && i.height >= 720 && !alpha ? ':in_color_matrix=bt709' : ''}${nv ? ':out_color_matrix=bt709:out_range=tv' : ''}`,
         '-pix_fmt',
-        'rgba',
+        nv ? 'nv12' : 'rgba',
         '-f',
         'rawvideo',
       ],
-      w * h * 4,
+      nv ? w * h * 1.5 : w * h * 4,
     );
     let done = false;
+    // Asks for the next frames while this one is being drawn.
+    const ahead: Promise<ArrayBuffer | null>[] = [],
+      fetch = () => {
+        while (ahead.length < 3) {
+          const p: Promise<ArrayBuffer | null> = desktop!.call('frames-next', id);
+          p.catch(() => {});
+          ahead.push(p);
+        }
+        return ahead.shift()!;
+      };
     return {
       async frame(n) {
         while (at < n && !done) {
-          const b: ArrayBuffer | null = await desktop!.call('frames-next', id);
+          const b = await fetch();
           if (!b) {
             done = true;
             break;
@@ -280,13 +296,13 @@ async function openReader(c: FClip, fps: number, W: number, H: number): Promise<
           at++;
           if (at === n || at < n) {
             if (at === n) {
-              x.putImageData(new ImageData(new Uint8ClampedArray(b), w, h), 0, 0);
+              frame(b);
               have = true;
             } else last = b;
           }
         }
         if (done && !have && last) {
-          x.putImageData(new ImageData(new Uint8ClampedArray(last), w, h), 0, 0);
+          frame(last);
           have = true;
         }
         return have ? { src: cv, w, h, id: c.id, video: !alpha } : null;
@@ -345,6 +361,7 @@ export async function exportFilm(d: FilmDoc, o: ExportOpts): Promise<FileRef | n
     cv = new OffscreenCanvas(W, H),
     x = cv.getContext('2d')!,
     readers = new Map<string, Reader>(),
+    yuv = desktop && hasCard() ? new FromNv12() : null,
     stop = () => {
       if (o.signal.aborted) throw new DOMException('Stopped', 'AbortError');
     };
@@ -380,7 +397,7 @@ export async function exportFilm(d: FilmDoc, o: ExportOpts): Promise<FileRef | n
           if (!r) {
             const skip = Math.max(0, t - c.t),
               late = skip > 0.6 / fps;
-            r = await openReader(late ? { ...c, off: c.off + (skip - 0.02 / fps) * c.rate, t: t - 0.02 / fps } : c, fps, W, H);
+            r = await openReader(late ? { ...c, off: c.off + (skip - 0.02 / fps) * c.rate, t: t - 0.02 / fps } : c, fps, W, H, yuv);
             (r as any).t0 = late ? t - 0.02 / fps : c.t;
             readers.set(c.id, r);
           }
@@ -390,7 +407,7 @@ export async function exportFilm(d: FilmDoc, o: ExportOpts): Promise<FileRef | n
       comp.render(d, t, x as OffscreenCanvasRenderingContext2D, W, H, (c) => pics.get(c.id) ?? null, { alpha });
       await sink(n);
       if (performance.now() - breath > 60) {
-        await new Promise((r) => setTimeout(r));
+        await tick();
         breath = performance.now();
       }
       if (n % 6 === 0) {
@@ -431,12 +448,15 @@ export async function exportFilm(d: FilmDoc, o: ExportOpts): Promise<FileRef | n
         }
       }
       const gif = o.preset.id === 'gif',
+        // Formats with 8 bits and shared colour lose nothing this way. The finer ones still get every pixel.
+        nv = o.preset.video.includes('yuv420p') && fitsNv12(W, H) ? Nv12.make(W, H) : null,
         tag = ['-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-color_range', 'tv'];
       enc = await Encoder.start([
         '-f',
         'rawvideo',
         '-pix_fmt',
-        'rgba',
+        nv ? 'nv12' : 'rgba',
+        ...(nv ? ['-color_range', 'tv', '-colorspace', 'bt709'] : []),
         '-s',
         `${W}x${H}`,
         '-r',
@@ -450,15 +470,25 @@ export async function exportFilm(d: FilmDoc, o: ExportOpts): Promise<FileRef | n
         ...(tmp ? o.preset.audio : ['-an']),
         'out:' + o.path,
       ]);
-      const e = enc;
-      let last: Promise<unknown> = Promise.resolve();
-      await each(async () => {
-        const px = x.getImageData(0, 0, W, H).data.buffer;
-        await last;
-        last = e.write(px);
-        last.catch(() => {});
-      });
-      await last;
+      const e = enc,
+        writes: Promise<unknown>[] = [],
+        send = async (b: ArrayBufferLike) => {
+          const w = e.write(b);
+          w.catch(() => {});
+          writes.push(w);
+          if (writes.length > 3) await writes.shift();
+        };
+      try {
+        await each(async () => {
+          if (!nv) return send(x.getImageData(0, 0, W, H).data.buffer);
+          nv.push(cv);
+          if (nv.pending > 2) await send(await nv.pull());
+        });
+        while (nv?.pending) await send(await nv.pull());
+        await Promise.all(writes);
+      } finally {
+        nv?.dispose();
+      }
       await e.end();
       enc = null;
       const { refFromPath } = await import('../core/platform');
@@ -513,6 +543,7 @@ export async function exportFilm(d: FilmDoc, o: ExportOpts): Promise<FileRef | n
   } finally {
     readers.forEach((r) => r.close());
     comp.dispose();
+    yuv?.dispose();
     if (tmp) void desktop!.call('discard', tmp);
   }
 }

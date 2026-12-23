@@ -157,5 +157,18 @@ await page.evaluate(() => {
 });
 const k = await info();
 check('unsaved layers come back after a restart', k.w === 300 && k.h === 200 && k.n === c.n, JSON.stringify([c, k]));
+// Several RAW files at once share one decoder, and each has to come back as itself.
+const same = await page.evaluate(async (p) => {
+  const a = await propixel.refFromPath(p),
+    sum = async (q) => {
+      const x = await propixel.loadPicture(a, q);
+      return [x.width, x.height, x.source.data.slice(3000, 3300).join()].join();
+    },
+    q = await sum(true),
+    f = await sum(false),
+    many = await Promise.all([sum(true), sum(false), sum(true), sum(false)]);
+  return many[0] === q && many[2] === q && many[1] === f && many[3] === f && q !== f;
+}, SAMPLES + '/chart.dng');
+check('RAW files read at the same time do not mix', same);
 await app.close();
 finish(errors);
