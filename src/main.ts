@@ -21,15 +21,22 @@ if (isPhone) document.documentElement.dataset.phone = '1';
 addEventListener('contextmenu', (e) => {
   if (!(e.target as HTMLElement).closest('input,textarea')) e.preventDefault();
 });
-if (role === 'boot') {
-  const { launcher } = await import('./shell/launcher');
-  await launcher(root, q);
-  void desktop?.call('hello', []);
-} else if (role === 'show') {
-  const { output } = await import('./shell/output');
-  output(root, q);
-  void desktop?.call('hello', []);
-} else {
-  const { workspace } = await import('./shell/workspace');
-  await workspace(root, q);
+// Not awaited at the top level: Safari can wait forever when a screen shares code with this file.
+async function start() {
+  if (role === 'boot') {
+    const { launcher } = await import('./shell/launcher');
+    await launcher(root, q);
+    void desktop?.call('hello', []);
+  } else if (role === 'show') {
+    const { output } = await import('./shell/output');
+    output(root, q);
+    void desktop?.call('hello', []);
+  } else {
+    const { workspace } = await import('./shell/workspace');
+    await workspace(root, q);
+  }
 }
+start().catch((e) => {
+  console.error('Start failed', e?.message, e?.stack);
+  if (!root.childElementCount) root.textContent = 'ProPixel Studio could not start. ' + (e?.message ?? e);
+});

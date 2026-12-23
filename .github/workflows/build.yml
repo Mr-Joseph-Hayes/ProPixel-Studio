@@ -130,8 +130,9 @@ jobs:
           ID=$(xcrun simctl list devices available -j | node -e 'const d=JSON.parse(require("fs").readFileSync(0));const a=Object.entries(d.devices).filter(([k])=>/iOS/.test(k)).flatMap(([,v])=>v).filter(x=>/iPhone/.test(x.name));const p=a.find(x=>/Pro$/.test(x.name))||a[0];console.log(p.udid)')
           xcrun simctl boot "$ID"; xcrun simctl bootstatus "$ID" -b
           xcrun simctl install "$ID" "$RUNNER_TEMP/sim/Build/Products/Debug-iphonesimulator/App.app"
-          xcrun simctl launch "$ID" studio.propixel.app; sleep 45
-          xcrun simctl io "$ID" screenshot "$GITHUB_WORKSPACE/shots/iphone-home.png"
+          xcrun simctl launch --console-pty "$ID" studio.propixel.app > "$RUNNER_TEMP/app.log" 2>&1 &
+          for n in 1 2 3; do sleep 30; xcrun simctl io "$ID" screenshot "$GITHUB_WORKSPACE/shots/iphone-home-$n.png"; done
+          echo "--- what the app said"; cut -c1-600 "$RUNNER_TEMP/app.log" | tail -80; echo "--- end"
           xcrun simctl spawn "$ID" launchctl list | grep -q studio.propixel.app
       - uses: actions/upload-artifact@v7
         with: { name: package-iPhone, path: "OS Release Packages/*.ipa", retention-days: 7, compression-level: 0 }
