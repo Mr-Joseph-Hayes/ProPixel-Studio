@@ -176,4 +176,7 @@ jobs:
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
           cd "OS Release Packages" && rm -f README.md *.blockmap *.yml && sha256sum * > SHA256SUMS.txt
-          gh release create "$GITHUB_REF_NAME" --title "ProPixel Studio ${GITHUB_REF_NAME#v}" --notes-file ../RELEASE-NOTES.md *
+          # The release may already exist, made by hand on GitHub together with its tag.
+          gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --title "ProPixel Studio ${GITHUB_REF_NAME#v}" --notes ""
+          gh release upload "$GITHUB_REF_NAME" --clobber *
+          gh release edit "$GITHUB_REF_NAME" --title "ProPixel Studio ${GITHUB_REF_NAME#v}" --notes-file ../RELEASE-NOTES.md
