@@ -142,10 +142,10 @@ let pendingOpen: string[] = [];
 
 function openWindow(role: string, query: Record<string, string>, opts: Electron.BrowserWindowConstructorOptions, extra: Partial<WinInfo> = {}): BrowserWindow {
   const win = new BrowserWindow({
-    backgroundColor: '#0b0c0d', show: false, title: 'ProPixel', minWidth: 720, minHeight: 480,
+    backgroundColor: '#040506', show: false, title: 'ProPixel Studio', minWidth: 720, minHeight: 480,
     icon: path.join(ROOT, 'build', process.platform === 'win32' ? 'icon.ico' : 'icon.png'),
     titleBarStyle: 'hidden',
-    ...(process.platform === 'darwin' ? { trafficLightPosition: { x: 14, y: 13 } } : { titleBarOverlay: { color: '#0b0c0d', symbolColor: '#aab1b6', height: 38 } }),
+    ...(process.platform === 'darwin' ? { trafficLightPosition: { x: 14, y: 13 } } : { titleBarOverlay: { color: '#16181b', symbolColor: '#aab1b6', height: 38 } }),
     ...opts,
     webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, sandbox: true, nodeIntegration: false, backgroundThrottling: false, spellcheck: false },
   });
@@ -162,12 +162,13 @@ function openWindow(role: string, query: Record<string, string>, opts: Electron.
   return win;
 }
 
-function openBoot() {
+function openBoot(view = '') {
   const existing = [...windows.values()].find((w) => w.role === 'boot');
-  if (existing) { existing.win.focus(); return; }
+  if (existing) { existing.win.focus(); existing.win.webContents.send('boot-view', view); return; }
   const wa = mainDisplay().workArea;
-  const width = Math.min(1240, wa.width), height = Math.min(800, wa.height);
-  openWindow('boot', {}, { width, height, x: wa.x + Math.round((wa.width - width) / 2), y: wa.y + Math.round((wa.height - height) / 2) });
+  const width = Math.min(1600, Math.round(wa.width * 0.86)), height = Math.min(900, Math.round(wa.height * 0.86));
+  const win = openWindow('boot', { ...(view ? { view } : {}), ...([...windows.values()].some((w) => w.role === 'workspace') ? { ws: '1' } : {}) }, { width, height, x: wa.x + Math.round((wa.width - width) / 2), y: wa.y + Math.round((wa.height - height) / 2), ...(process.platform === 'darwin' ? {} : { titleBarOverlay: { color: '#00000000', symbolColor: '#d9e2ea', height: 38 } }) });
+  if (!FAKE) win.once('ready-to-show', () => win.maximize());
 }
 
 function send(id: number, channel: string, data: unknown) {
@@ -244,7 +245,7 @@ function ipc() {
     });
     if (first) { old.forEach((w) => w.win.close()); if (windows.get(from.id)?.role === 'boot') from.close(); (first as BrowserWindow).focus(); }
   });
-  h('boot', () => openBoot());
+  h('boot', (_e, view?: string) => openBoot(view === 'arrange' ? 'arrange' : ''));
   h('open-in-app', (_e, appId: string, files: string[], extra) => openInApp(appId, files.map(need), extra));
   h('window', (e, action: string, v?: unknown) => {
     const w = winOf(e);

@@ -5,6 +5,7 @@ import { bus, desktop, FileRef, isMac, isPhone, load, modKey, onSetting, pickFil
 import { FILTERS, ext } from '../core/formats';
 import { dropRefs, setOpener, shelf, shelfPanel } from '../core/shelf';
 import { displays, fit, launch, Layout, saved, Screen, SPLITS, STARTERS, starter } from './layout';
+import { toolGrid } from './launcher';
 import { openSettings, shortcutsDialog } from './settings';
 
 interface Cell { el: HTMLElement; head: HTMLElement; body: HTMLElement; bar: HTMLElement; app: AppId | null; live: Map<AppId, { inst: AppInstance; el: HTMLElement; bar: HTMLElement; ctx: AppCtx; title: string }>; pending: Map<AppId, [FileRef[], Record<string, unknown> | undefined][]> }
@@ -19,15 +20,15 @@ export async function workspace(host: HTMLElement, q: URLSearchParams) {
   const shelfBtn = btn('Shelf', () => toggleShelf(), { icon: 'layers-plus', iconOnly: true, title: 'Shelf: files shared between all apps', key: `${modKey}+B` });
   const count = h('i', { class: 'badge num' }); shelfBtn.append(count); const sync = () => { count.textContent = shelf.items.length ? String(shelf.items.length) : ''; }; shelf.onChange(sync); sync();
   const layoutBtn = h('button', { type: 'button', class: 'btn tb-layout', onclick: () => layoutMenu() }, icon('layout-dashboard'), h('span', null, 'Layout'), icon('chevron-down'));
-  const tb = h('header', { class: 'titlebar' + (isMac && desktop ? ' mac' : '') + (desktop && !isMac ? ' win' : '') }, h('button', { type: 'button', class: 'tb-logo', 'aria-label': 'ProPixel menu', onclick: (e: MouseEvent) => mainMenu(e.currentTarget as HTMLElement) }, logo()), slot, h('div', { class: 'tb-right' }, isPhone ? null : layoutBtn, shelfBtn, btn('Settings', () => openSettings(), { icon: 'settings-2', iconOnly: true })));
+  const tb = h('header', { class: 'titlebar' + (isMac && desktop ? ' mac' : '') + (desktop && !isMac ? ' win' : '') }, h('button', { type: 'button', class: 'tb-logo', 'aria-label': 'ProPixel Studio menu', onclick: (e: MouseEvent) => mainMenu(e.currentTarget as HTMLElement) }, logo()), slot, h('div', { class: 'tb-right' }, isPhone ? null : layoutBtn, shelfBtn, btn('Settings', () => openSettings(), { icon: 'settings-2', iconOnly: true })));
   const body = h('div', { class: 'ws-body' }, grid); host.replaceChildren(h('div', { class: 'ws' + (isPhone ? ' phone' : '') }, tb, body));
 
   const apps = () => cells.map((c) => c.app).filter(Boolean) as AppId[];
-  const announce = () => { desktop?.call('set-apps', apps()); const c = cells[active]; const t = c?.app ? c.live.get(c.app)?.title : ''; document.title = [t, c?.app ? appDef(c.app).name : 'ProPixel'].filter(Boolean).join(' - '); };
+  const announce = () => { desktop?.call('set-apps', apps()); const c = cells[active]; const t = c?.app ? c.live.get(c.app)?.title : ''; document.title = [t, c?.app ? appDef(c.app).name : 'ProPixel Studio'].filter(Boolean).join(' - '); };
   const proOf = (a: AppId) => load('pro.' + a, false);
 
   async function show(c: Cell, a: AppId | null) {
-    c.app = a; c.live.forEach((l, id) => { l.el.hidden = l.bar.hidden = id !== a; }); if (!a) { home(c); drawHead(c); announce(); return; }
+    c.app = a; c.el.style.setProperty('--accent', a ? appDef(a).accent : ''); c.live.forEach((l, id) => { l.el.hidden = l.bar.hidden = id !== a; }); if (!a) { home(c); drawHead(c); announce(); return; }
     c.body.querySelector('.home')?.remove(); drawHead(c);
     if (!c.live.has(a)) {
       const el = h('div', { class: 'app app-' + a }), bar = h('div', { class: 'app-bar' }); c.body.append(el); c.bar.append(bar); el.append(h('div', { class: 'loading' }, icon(appDef(a).icon)));
@@ -38,7 +39,7 @@ export async function workspace(host: HTMLElement, q: URLSearchParams) {
     } else requestAnimationFrame(() => c.live.get(a)?.inst.resize?.());
     drawHead(c); announce();
   }
-  function home(c: Cell) { c.body.querySelector('.home')?.remove(); c.body.append(h('div', { class: 'home' }, isPhone ? h('div', { class: 'brand' }, logo(), h('span', null, 'ProPixel')) : h('h2', null, 'Open an app here'), h('div', { class: 'home-grid' }, APPS.map((a) => h('button', { type: 'button', class: 'app-tile', onclick: () => show(c, a.id) }, icon(a.icon), h('b', null, a.name), h('span', null, a.blurb)))))); }
+  function home(c: Cell) { c.body.querySelector('.home')?.remove(); const w = h('div', { class: 'home tools' }); c.body.append(w); w.append(toolGrid((id) => void show(c, id), () => openSettings())); }
   function drawTitle(c: Cell) { const t = c.head.querySelector('.cell-title'); if (t) t.textContent = (c.app && c.live.get(c.app)?.title) || ''; }
   function drawHead(c: Cell) {
     const a = c.app, d = a ? appDef(a) : null, info = c.head.querySelector('.cell-info')!; const at = info;
@@ -85,11 +86,11 @@ export async function workspace(host: HTMLElement, q: URLSearchParams) {
   };
   async function layoutMenu() {
     const ds = await displays(), me = ds.find((d) => d.id === screen.display) ?? ds[0]; const { splitsFor } = await import('./layout');
-    menu(layoutBtn, [{ head: true, label: ds.length > 1 ? 'Split this monitor' : 'Split this window' }, ...splitsFor(me).map((s): MenuItem => ({ label: SPLITS[s].name, checked: screen.split === s, run: () => { const n = SPLITS[s].cells.length, keep = cells.map((c) => c.app), rest = APPS.map((a) => a.id).filter((a) => !keep.includes(a)); screen = { ...screen, split: s, sizes: undefined, apps: Array.from({ length: n }, (_, i) => keep[i] ?? rest.shift() ?? null) }; solo = -1; saveScreen(); build(); } })), { sep: true, label: '' }, { head: true, label: 'Switch to' }, ...saved().map((l) => ({ label: l.name, icon: 'layout-dashboard', run: () => applyLayout(l) })), ...STARTERS.map((s) => ({ label: s.name, icon: s.icon, run: () => applyLayout(starter(s.id, ds)) })), { sep: true, label: '' }, { label: 'Arrange apps and monitors', icon: 'monitor-cog', run: () => (desktop ? desktop.call('boot') : (location.search = '')) }]);
+    menu(layoutBtn, [{ head: true, label: ds.length > 1 ? 'Split this monitor' : 'Split this window' }, ...splitsFor(me).map((s): MenuItem => ({ label: SPLITS[s].name, checked: screen.split === s, run: () => { const n = SPLITS[s].cells.length, keep = cells.map((c) => c.app), rest = APPS.map((a) => a.id).filter((a) => !keep.includes(a)); screen = { ...screen, split: s, sizes: undefined, apps: Array.from({ length: n }, (_, i) => keep[i] ?? rest.shift() ?? null) }; solo = -1; saveScreen(); build(); } })), { sep: true, label: '' }, { head: true, label: 'Switch to' }, ...saved().map((l) => ({ label: l.name, icon: 'layout-dashboard', run: () => applyLayout(l) })), ...STARTERS.map((s) => ({ label: s.name, icon: s.icon, run: () => applyLayout(starter(s.id, ds)) })), { sep: true, label: '' }, { label: 'Arrange apps and monitors', icon: 'monitor-cog', run: () => (desktop ? desktop.call('boot', 'arrange') : (location.search = '?role=boot&view=arrange')) }]);
   }
   function mainMenu(at: HTMLElement) {
     const c = cells[active], a = c?.app, cmds = a ? c.live.get(a)?.inst.commands?.() ?? [] : [];
-    menu(at, [{ label: 'Open files', icon: 'folder-open', key: `${modKey}+O`, run: open }, { label: 'Find a command', icon: 'search', key: `${modKey}+K`, run: palette }, { sep: true, label: '' }, ...(a ? cmds.slice(0, 12).map((x): MenuItem => ({ label: x.label, key: x.key, run: x.run, checked: x.checked?.() })) : []), cmds.length ? { sep: true, label: '' } : null, isPhone ? null : { label: 'Arrange apps and monitors', icon: 'monitor-cog', run: () => (desktop ? desktop.call('boot') : (location.search = '')) }, { label: 'Keyboard shortcuts', icon: 'keyboard', key: '?', run: () => shortcutsDialog(cmds, a ? appDef(a).name : '') }, { label: 'Settings', icon: 'settings-2', key: `${modKey}+,`, run: () => openSettings() }]);
+    menu(at, [{ label: 'Open files', icon: 'folder-open', key: `${modKey}+O`, run: open }, { label: 'Find a command', icon: 'search', key: `${modKey}+K`, run: palette }, { sep: true, label: '' }, ...(a ? cmds.slice(0, 12).map((x): MenuItem => ({ label: x.label, key: x.key, run: x.run, checked: x.checked?.() })) : []), cmds.length ? { sep: true, label: '' } : null, isPhone ? null : { label: 'All tools', icon: 'layout-grid', run: () => (desktop ? desktop.call('boot') : (location.search = '')) }, isPhone ? null : { label: 'Arrange apps and monitors', icon: 'monitor-cog', run: () => (desktop ? desktop.call('boot', 'arrange') : (location.search = '?role=boot&view=arrange')) }, { label: 'Keyboard shortcuts', icon: 'keyboard', key: '?', run: () => shortcutsDialog(cmds, a ? appDef(a).name : '') }, { label: 'Settings', icon: 'settings-2', key: `${modKey}+,`, run: () => openSettings() }]);
   }
   const open = async () => { const c = cells[active]; const f = c?.app === 'video-viewer' ? [{ name: 'Video and sound', extensions: [...FILTERS.video.extensions, ...FILTERS.audio.extensions] }, FILTERS.all] : c?.app === 'sound' ? [{ name: 'Sound and video', extensions: [...FILTERS.audio.extensions, ...FILTERS.video.extensions, 'ppsound'] }, FILTERS.all] : c?.app === 'film' ? [{ name: 'Media', extensions: [...FILTERS.media.extensions, 'ppfilm'] }, FILTERS.all] : [{ name: 'Pictures', extensions: [...FILTERS.pictures.extensions, 'ppphoto', 'ppart'] }, FILTERS.media, FILTERS.all]; openAny(await pickFiles({ filters: f })); };
   function palette() {

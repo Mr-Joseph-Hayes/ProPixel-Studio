@@ -9,6 +9,6 @@ applyPrefs(); onSetting('prefs', applyPrefs); initTips();
 const q = new URLSearchParams(location.search), root = document.getElementById('app')!, role = q.get('role') ?? (isPhone ? 'workspace' : 'boot');
 document.documentElement.dataset.role = role; if (desktop) document.documentElement.dataset.os = desktop.platform; if (isPhone) document.documentElement.dataset.phone = '1';
 addEventListener('contextmenu', (e) => { if (!(e.target as HTMLElement).closest('input,textarea')) e.preventDefault(); });
-if (role === 'boot') { const { picker } = await import('./shell/picker'); await picker(root); void desktop?.call('hello', []); }
+if (role === 'boot') { const { launcher } = await import('./shell/launcher'); await launcher(root, q); void desktop?.call('hello', []); }
 else if (role === 'show') { const { output } = await import('./shell/output'); output(root, q); void desktop?.call('hello', []); }
 else { const { workspace } = await import('./shell/workspace'); await workspace(root, q); }

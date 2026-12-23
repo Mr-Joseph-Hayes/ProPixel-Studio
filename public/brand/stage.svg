@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080" role="img"><title>ProPixel Studio / Black stage</title><defs>
+ <radialGradient id="top" cx="50%" cy="0%" r="75%" gradientTransform="translate(0 -.02) scale(1 .72)">
+ <stop stop-color="#25282D"/><stop offset=".36" stop-color="#14171B"/><stop offset=".71" stop-color="#080A0C"/><stop offset="1" stop-color="#040506"/></radialGradient>
+ <radialGradient id="bottom" cx="50%" cy="100%" r="60%" gradientTransform="translate(0 .12) scale(1 .90)">
+ <stop stop-color="#111316"/><stop offset=".9" stop-color="#040506" stop-opacity="0"/></radialGradient>
+ <radialGradient id="pool"><stop stop-color="#7F8C9B" stop-opacity=".20"/><stop offset=".4" stop-color="#596573" stop-opacity=".10"/><stop offset="1" stop-color="#5C6570" stop-opacity="0"/></radialGradient>
+ <linearGradient id="rule"><stop stop-color="#B3C5D5" stop-opacity="0"/><stop offset=".18" stop-color="#A9BDCF" stop-opacity=".27"/><stop offset=".46" stop-color="#D5E1F2" stop-opacity=".47"/><stop offset=".5" stop-color="#FFFFFF" stop-opacity=".82"/><stop offset=".54" stop-color="#D5E1F2" stop-opacity=".47"/><stop offset=".82" stop-color="#A9BDCF" stop-opacity=".27"/><stop offset="1" stop-color="#B3C5D5" stop-opacity="0"/></linearGradient>
+ <linearGradient id="fall" x2="0" y2="1"><stop stop-color="#000" stop-opacity=".38"/><stop offset="1" stop-color="#000" stop-opacity="0"/></linearGradient>
+ </defs>
+ <rect width="1920" height="1080" fill="url(#top)"/>
+ <rect width="1920" height="1080" fill="url(#bottom)"/>
+ <ellipse cx="960" cy="256" rx="723" ry="26" fill="url(#pool)"/>
+ <path d="M90 256.5H1830" stroke="url(#rule)"/>
+ <rect y="257" width="1920" height="123" fill="url(#fall)"/>
+</svg>

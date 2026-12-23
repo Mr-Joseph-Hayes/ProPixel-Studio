@@ -43,7 +43,7 @@ export function fit(l: Layout, ds: Display[]): Layout {
   for (const s of l.screens) { let d = ds.find((x) => x.id === s.display && !used.has(x.id)); d ??= free(); if (!d) continue; used.add(d.id); screens.push({ ...s, display: d.id }); }
   return { ...l, screens: screens.length ? screens : [{ display: ds[0].id, split: 'one', apps: [l.screens[0]?.apps[0] ?? 'image-viewer'] }] };
 }
-export async function launch(l: Layout) {
-  store('lastLayout', l); const screens = l.screens.map((s) => ({ display: s.display, apps: s.apps.filter(Boolean) as string[] })).filter((s) => s.apps.length); if (!screens.length) return false;
+export async function launch(l: Layout, remember = true) {
+  if (remember) store('lastLayout', l); const screens = l.screens.map((s) => ({ display: s.display, apps: s.apps.filter(Boolean) as string[] })).filter((s) => s.apps.length); if (!screens.length) return false;
   if (desktop) await desktop.call('launch-layout', { screens, raw: JSON.stringify(l) }); else { location.search = '?' + new URLSearchParams({ role: 'workspace', display: '1', layout: JSON.stringify(l) }); } return true;
 }

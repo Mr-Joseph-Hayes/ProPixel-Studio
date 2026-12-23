@@ -1,7 +1,7 @@
 import { bytesOf, desktop, ffmpegBytes, FileRef, uid } from './platform';
 import { mediaInfo } from './media';
 
-/** Sound engine shared by Sound Studio and Film Studio. The same graph plays live and renders exports. */
+/** Sound engine shared by Sound Studio and Video Editor. The same graph plays live and renders exports. */
 export type AC = BaseAudioContext;
 export const db = (v: number) => Math.pow(10, v / 20);
 export const toDb = (v: number) => 20 * Math.log10(Math.max(1e-6, v));

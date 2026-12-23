@@ -2,7 +2,7 @@ import { apply, defaults, Develop, Engine, invert3, outputSize, outputToUv } fro
 import type { Picture } from './images';
 import { clamp, frame } from './ui';
 
-/** A zoomable, pannable picture drawn by the engine. Shared by the viewer and Photo Studio. */
+/** A zoomable, pannable picture drawn by the engine. Shared by the viewer and Image Editor. */
 export class Stage {
   canvas = document.createElement('canvas'); engine: Engine; dev: Develop = defaults(); pic: Picture | null = null;
   fitMode: 'fit' | 'fill' | null = 'fit'; scale = 1; cx = 0; cy = 0; split = -1; before = false; showMask = -1; pad = 0; time = 0; onView: (() => void)[] = []; dpr = 1;
