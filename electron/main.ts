@@ -197,7 +197,9 @@ type Job = { p: ChildProcess; done: Promise<number>; err: string };
 const jobs = new Map<string, Job>();
 
 function startJob(id: string, args: string[], sender: Electron.WebContents, stdin: boolean): Job {
-  const p = spawn(tool('ffmpeg'), ['-hide_banner', '-y', '-progress', 'pipe:1', '-nostats', ...args], { windowsHide: true, stdio: [stdin ? 'pipe' : 'ignore', 'pipe', 'pipe'] });
+  // Filters that need a scratch file, such as stabilising, name it relative to this folder.
+  const cwd = path.join(app.getPath('temp'), 'propixel'); fs.mkdirSync(cwd, { recursive: true });
+  const p = spawn(tool('ffmpeg'), ['-hide_banner', '-y', '-progress', 'pipe:1', '-nostats', ...args], { cwd, windowsHide: true, stdio: [stdin ? 'pipe' : 'ignore', 'pipe', 'pipe'] });
   track(p);
   const job: Job = { p, err: '', done: null as unknown as Promise<number> };
   p.stderr!.on('data', (d) => { job.err = (job.err + d).slice(-6000); });
@@ -344,6 +346,21 @@ function ipc() {
   });
   h('encode-end', async (_e, id: string) => { const j = jobs.get(id); if (!j) throw new Error('Export stopped'); j.p.stdin!.end(); const code = await j.done; jobs.delete(id); if (code) throw new Error(lastLine(j.err)); });
   h('job-cancel', (_e, id: string) => { jobs.get(id)?.p.kill('SIGKILL'); });
+  // Raw video frames on request. ffmpeg waits whenever nobody is asking, so memory use stays flat.
+  const readers = new Map<string, { p: ChildProcess; next: () => Promise<Buffer | null> }>();
+  h('frames-open', (_e, id: string, list: string[], size: number) => {
+    const p = spawn(tool('ffmpeg'), ['-hide_banner', '-loglevel', 'error', ...args(list), 'pipe:1'], { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] }); track(p);
+    const out = p.stdout!; let ended = false, err = '', wake: (() => void) | null = null; const poke = () => { wake?.(); wake = null; };
+    out.on('readable', poke); out.on('end', () => { ended = true; poke(); }); out.on('error', () => { ended = true; poke(); }); p.on('error', () => { ended = true; poke(); }); p.stderr!.on('data', (d) => (err = (err + d).slice(-2000)));
+    let parts: Buffer[] = [], have = 0, any = false;
+    const next = async () => {
+      while (have < size) { const c = out.read(Math.min(size - have, out.readableLength || 1)) as Buffer | null; if (c) { parts.push(c); have += c.length; continue; } if (ended) { if (!any && err) throw new Error(lastLine(err)); return null; } await new Promise<void>((r) => (wake = r)); }
+      const b = parts.length === 1 ? parts[0] : Buffer.concat(parts); parts = []; have = 0; any = true; return b;
+    };
+    readers.set(id, { p, next });
+  });
+  h('frames-next', async (_e, id: string) => { const r = readers.get(id); if (!r) return null; const b = await r.next(); return b ? b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) : null; });
+  h('frames-close', (_e, id: string) => { readers.get(id)?.p.kill('SIGKILL'); readers.delete(id); });
   h('ffmpeg-pipe', (_e, list: string[]) => new Promise((res, rej) => {
     const c = spawn(tool('ffmpeg'), ['-hide_banner', '-loglevel', 'error', ...args(list), 'pipe:1'], { windowsHide: true }); track(c);
     const parts: Buffer[] = []; let err = ''; c.stdout.on('data', (d) => parts.push(d)); c.stderr.on('data', (d) => (err += d)); c.on('error', rej);
