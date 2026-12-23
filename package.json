@@ -30,6 +30,7 @@
     "libraw-wasm": "^1.6.0",
     "lucide-static": "^1.96.0",
     "mediabunny": "^1.66.8",
+    "opentype.js": "^2.0.2",
     "paper": "^0.17.0",
     "utif2": "^4.1.0"
   },

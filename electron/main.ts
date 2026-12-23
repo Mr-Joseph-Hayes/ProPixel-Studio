@@ -305,6 +305,17 @@ function ipc() {
     need(p); const tmp = p + '.pptmp';
     await fsp.writeFile(tmp, typeof data === 'string' ? data : Buffer.from(data)); await fsp.rename(tmp, p); return describe(p);
   });
+  /** Prints a drawing to a PDF page of its own size, which keeps shapes and text as vectors. */
+  h('svg-pdf', async (_e, svg: string, w: number, ht: number) => {
+    const win = new BrowserWindow({ show: false, webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, javascript: false } });
+    const f = path.join(app.getPath('temp'), `propixel-page-${Date.now()}.html`);
+    try {
+      await fsp.writeFile(f, `<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'"><style>@page{size:${w}px ${ht}px;margin:0}html,body{margin:0;overflow:hidden}svg{display:block;width:${w}px;height:${ht}px}</style>${svg}`);
+      await win.loadFile(f);
+      const b = await win.webContents.printToPDF({ printBackground: true, preferCSSPageSize: true, margins: { top: 0, bottom: 0, left: 0, right: 0 } });
+      return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength);
+    } finally { win.destroy(); await fsp.rm(f, { force: true }); }
+  });
   h('exists', (_e, p: string) => fs.existsSync(need(p)));
   h('temp', async (_e, name: string) => { const d = path.join(app.getPath('temp'), 'propixel'); await fsp.mkdir(d, { recursive: true }); allow(d); return path.join(d, Date.now().toString(36) + '-' + name.replace(/[^\w.-]+/g, '_')); });
   /** Deletes a file that ProPixel made in its own temporary folder, and nothing else. */
@@ -398,7 +409,7 @@ else {
   app.whenReady().then(() => {
     Menu.setApplicationMenu(process.platform === 'darwin' ? Menu.buildFromTemplate([{ role: 'appMenu' }, { role: 'editMenu' }, { role: 'windowMenu' }]) : null);
     loadGrants(); registerProtocols(); ipc();
-    const ok = new Set(['media', 'display-capture', 'fullscreen', 'clipboard-sanitized-write', 'clipboard-read', 'midi', 'speaker-selection', 'pointerLock']);
+    const ok = new Set(['media', 'display-capture', 'fullscreen', 'clipboard-sanitized-write', 'clipboard-read', 'midi', 'speaker-selection', 'pointerLock', 'local-fonts']);
     session.defaultSession.setPermissionRequestHandler((_wc, perm, cb) => cb(ok.has(perm)));
     session.defaultSession.setPermissionCheckHandler((_wc, perm) => ok.has(perm));
     screen.on('display-added', () => windows.forEach((w) => w.win.webContents.send('displays-changed')));
