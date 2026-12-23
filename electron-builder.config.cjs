@@ -37,7 +37,7 @@ module.exports = {
     icon: 'build/icon-mac.png',
     category: 'public.app-category.photography',
     target: ['zip'],
-    identity: null,
+    identity: '-', // Signed without a certificate: a Mac calls a program with no signature at all "damaged"
     hardenedRuntime: false,
     darkModeSupport: true,
     artifactName: 'ProPixel-Studio-${version}-Mac-${arch}.${ext}',

@@ -54,6 +54,7 @@ jobs:
         run: |
           node scripts/tools.mjs darwin x64
           npx electron-builder --config electron-builder.config.cjs --mac --x64 --publish never
+          for a in mac-arm64 mac; do codesign --verify --deep --strict --verbose=1 "OS Release Packages/$a/ProPixel Studio.app"; done
       - name: Pictures from the test
         if: always() && matrix.exe
         run: node tests/print-shots.mjs shots 800 launcher arrange iv vv vs1 ph1 fm2 fm3 sn5 il3 wc3
