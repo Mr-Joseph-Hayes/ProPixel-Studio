@@ -12,6 +12,10 @@ await step('clips on the timeline', async () => {
   const d = await page.evaluate(() => ({ w: A.doc.w, h: A.doc.h, fps: A.doc.fps, c: A.doc.tracks[0].clips.map((c) => [c.t, c.dur]) }));
   check('clips on the timeline, film takes the size of the first', d.w === 1280 && d.h === 720 && d.fps === 30 && JSON.stringify(d.c) === '[[0,12],[12,8],[20,5]]', JSON.stringify(d));
 });
+await step('preview size', async () => {
+  const r = await page.evaluate(async () => { const w = A.doc.w, h = A.doc.h, o = []; for (const [a, b] of [[1920, 1080], [3840, 2160], [w, h]]) { A.doc.w = a; A.doc.h = b; A.draw(); await new Promise((r) => setTimeout(r, 300)); o.push(A.screen.width === A.work.width && A.screen.height === A.work.height && A.screen.width >= 640); } return o; });
+  check('preview shows the whole frame at every film size', r.every(Boolean), JSON.stringify(r));
+});
 await step('cut', async () => {
   await page.evaluate(() => { A.sel.clear(); A.seek(3); A.split(); A.seek(5); A.sel.clear(); A.split(); const t = A.doc.tracks[0]; A.sel = new Set([t.clips[1].id]); A.del(); });
   const c = await page.evaluate(() => A.doc.tracks[0].clips.map((q) => [q.t, q.dur, q.off]));

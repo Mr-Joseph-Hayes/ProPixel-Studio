@@ -13,29 +13,33 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: Windows, os: windows-latest, platform: win32, arch: x64, flag: --win, exe: win-unpacked/ProPixel Studio.exe }
-          - { name: Linux, os: ubuntu-latest, platform: linux, arch: x64, flag: --linux, exe: linux-unpacked/propixel-studio }
-          - { name: Mac-Apple-Silicon, os: macos-latest, platform: darwin, arch: arm64, flag: --mac, exe: mac-arm64/ProPixel Studio.app/Contents/MacOS/ProPixel Studio }
-          - { name: Mac-Intel, os: macos-latest, platform: darwin, arch: x64, flag: --mac }
+          - { name: Windows, os: windows-latest, platform: win32, arch: x64, flag: --win, dir: win-unpacked, exe: win-unpacked/ProPixel Studio.exe }
+          - { name: Linux, os: ubuntu-latest, platform: linux, arch: x64, flag: --linux, dir: linux-unpacked, exe: linux-unpacked/propixel-studio }
+          - { name: Mac-Apple-Silicon, os: macos-latest, platform: darwin, arch: arm64, flag: --mac, dir: mac-arm64/ProPixel Studio.app, exe: mac-arm64/ProPixel Studio.app/Contents/MacOS/ProPixel Studio }
+          - { name: Mac-Intel, os: macos-latest, platform: darwin, arch: x64, flag: --mac, dir: mac/ProPixel Studio.app }
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
-        with: { node-version: 22, cache: npm }
+        with: { node-version: 24, cache: npm }
       - run: npm ci
       - run: npm run check
       - run: npm run build
       - run: node scripts/tools.mjs ${{ matrix.platform }} ${{ matrix.arch }}
-      - run: npx electron-builder --config electron-builder.config.cjs ${{ matrix.flag }} --${{ matrix.arch }} --publish never
-      - name: Test the finished package
+      - name: Put the program together
+        run: npx electron-builder --config electron-builder.config.cjs ${{ matrix.flag }} --${{ matrix.arch }} --dir --publish never
+      - name: Test the finished program
         if: matrix.exe
         shell: bash
         env: { PP_SHOTS: shots }
         run: |
           export PP_EXE="$PWD/OS Release Packages/${{ matrix.exe }}"
           if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a -s "-screen 0 4920x1920x24" node tests/run.mjs shell play show video photo art sound film film2 webcam engine; else node tests/run.mjs shell play show video photo art sound film film2 webcam engine; fi
+      - name: Make the downloads
+        if: always()
+        run: npx electron-builder --config electron-builder.config.cjs ${{ matrix.flag }} --${{ matrix.arch }} --prepackaged "OS Release Packages/${{ matrix.dir }}" --publish never
       - uses: actions/upload-artifact@v7
         if: always()
         with: { name: "shots-${{ matrix.name }}", path: shots, if-no-files-found: ignore, retention-days: 7 }
@@ -54,7 +58,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
-        with: { node-version: 22, cache: npm }
+        with: { node-version: 24, cache: npm }
       - uses: actions/setup-java@v6
         with: { distribution: temurin, java-version: 21, cache: gradle }
       - run: npm ci
@@ -92,7 +96,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
-        with: { node-version: 22, cache: npm }
+        with: { node-version: 24, cache: npm }
       - run: npm ci
       - run: npm run build:web
       - run: npx cap sync ios
