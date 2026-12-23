@@ -16,7 +16,7 @@ jobs:
           - { name: Windows, os: windows-latest, platform: win32, arch: x64, flag: --win, dir: win-unpacked, exe: win-unpacked/ProPixel Studio.exe }
           - { name: Linux, os: ubuntu-latest, platform: linux, arch: x64, flag: --linux, dir: linux-unpacked, exe: linux-unpacked/propixel-studio }
           - {
-              name: Mac-Apple-Silicon,
+              name: Mac,
               os: macos-latest,
               platform: darwin,
               arch: arm64,
@@ -24,7 +24,6 @@ jobs:
               dir: mac-arm64/ProPixel Studio.app,
               exe: mac-arm64/ProPixel Studio.app/Contents/MacOS/ProPixel Studio,
             }
-          - { name: Mac-Intel, os: macos-latest, platform: darwin, arch: x64, flag: --mac, dir: mac/ProPixel Studio.app }
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
@@ -50,6 +49,11 @@ jobs:
       - name: Make the downloads
         if: always()
         run: npx electron-builder --config electron-builder.config.cjs ${{ matrix.flag }} --${{ matrix.arch }} --prepackaged "OS Release Packages/${{ matrix.dir }}" --publish never
+      - name: Make the Intel Mac download
+        if: always() && runner.os == 'macOS'
+        run: |
+          node scripts/tools.mjs darwin x64
+          npx electron-builder --config electron-builder.config.cjs --mac --x64 --publish never
       - name: Pictures from the test
         if: always() && matrix.exe
         run: node tests/print-shots.mjs shots 800 launcher arrange iv vv vs1 ph1 fm2 fm3 sn5 il3 wc3
