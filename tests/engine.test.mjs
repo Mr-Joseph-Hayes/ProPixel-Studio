@@ -6,7 +6,8 @@ import { check, finish, ROOT } from './harness.mjs';
 const js = (await build({ entryPoints: [path.join(ROOT, 'src/core/engine.ts')], bundle: true, format: 'iife', globalName: 'E', write: false }))
   .outputFiles[0].text;
 const b = await chromium.launch({
-  executablePath: '/usr/bin/google-chrome',
+  executablePath: process.env.PP_CHROMIUM || undefined,
+  channel: process.env.PP_CHROMIUM ? undefined : 'chrome',
   args: ['--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
 });
 const p = await b.newPage();

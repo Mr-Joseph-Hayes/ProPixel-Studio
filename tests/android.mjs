@@ -25,6 +25,7 @@ console.log(
   await sh('getprop ro.build.version.release'),
   (await sh('dumpsys package com.google.android.webview | grep versionName')).split('\n')[0],
 );
+await sh('settings put global hide_error_dialogs 1'); // The emulator is slow enough for its own home screen to complain
 await phone.installApk(process.argv[2]);
 for (const p of ['CAMERA', 'RECORD_AUDIO']) await sh(`pm grant ${pkg} android.permission.${p}`);
 const app = async () => {
@@ -47,11 +48,13 @@ await step('every app opens', async () => {
   for (const n of ['Image Viewer', 'Video Viewer', 'Image Editor', 'Video Editor', 'Illustrator', 'Sound Studio', 'Webcam Studio']) {
     await p.evaluate((n) => [...document.querySelectorAll('.tool')].find((b) => b.textContent.includes(n)).click(), n);
     await wait(2500);
+    await p.waitForFunction(() => document.querySelector('.app:not([hidden])')?.inst, null, { timeout: 30000 }).catch(() => {});
     const ok = await p.evaluate(() => !!document.querySelector('.app:not([hidden])')?.inst);
     check(n + ' opens', ok);
     await snap(n.toLowerCase().replace(' ', '-'));
     await sh('input keyevent KEYCODE_BACK');
-    await wait(700);
+    await p.waitForSelector('.tool');
+    await wait(500);
   }
   check('back button returns home', (await p.locator('.tool').count()) === 8);
 });
@@ -82,7 +85,7 @@ await step('save', async () => {
   });
   await wait(800);
   const l = await sh('ls -l /sdcard/Pictures/ProPixel');
-  check('a saved picture lands in the gallery', /Gallery test\.png/.test(l), l);
+  check('a saved picture lands in the gallery', /Gallery\\? test\.png/.test(l), l);
 });
 await phone.close();
 finish(errors);

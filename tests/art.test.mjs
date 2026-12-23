@@ -130,6 +130,12 @@ await step('export', async () => {
   check('PNG at double size', d.readUInt32BE(16) === 2000 && d.readUInt32BE(20) === 2000);
   fs.copyFileSync(p, SHOTS + '/il-out.png');
   const q = await out('pdf', 1);
+  try {
+    execFileSync('pdfinfo', ['-v'], { stdio: 'ignore' });
+  } catch {
+    check('PDF is written', fs.readFileSync(q).subarray(0, 5).toString() === '%PDF-');
+    return;
+  } // The detailed check needs poppler
   const i = execFileSync('pdfinfo', [q]).toString(),
     im = execFileSync('pdfimages', ['-list', q]).toString().trim().split('\n').length - 2;
   check(

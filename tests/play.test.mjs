@@ -6,7 +6,16 @@ await Promise.all(
     .filter((f) => fs.existsSync(SAMPLES + '/' + f))
     .map(async (f) => {
       const { app, page, errors } = await launch([SAMPLES + '/' + f], { displays: DESK });
-      await wait(3200);
+      await page
+        .waitForFunction(
+          () => {
+            const d = document.querySelector('.app-video-viewer')?.deck;
+            return d && d.time > 0.3 && d.v.videoWidth > 0;
+          },
+          null,
+          { timeout: 40000 },
+        )
+        .catch(() => {});
       const s = await page.evaluate(() => {
         const d = document.querySelector('.app-video-viewer').deck;
         return { t: d.time, way: d.way, w: d.v.videoWidth, dur: d.duration, err: d.v.error?.message };
@@ -17,7 +26,15 @@ await Promise.all(
         d.pause();
         d.seek(3);
       });
-      await wait(2500);
+      await page
+        .waitForFunction(
+          () =>
+            Math.abs(document.querySelector('.app-video-viewer').deck.time - 3) < 0.15 && !document.querySelector('.app-video-viewer').deck.v.seeking,
+          null,
+          { timeout: 15000 },
+        )
+        .catch(() => {});
+      await wait(600);
       const t = await page.evaluate(() => document.querySelector('.app-video-viewer').deck.time);
       check(f + ' seeks', Math.abs(t - 3) < 0.15, t);
       if (f === 'clip_a.mp4') {

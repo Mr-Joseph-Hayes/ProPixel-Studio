@@ -911,6 +911,7 @@ kbd {
   color: var(--faint);
 }
 .cell-title {
+  flex: 0 1000 auto;
   color: var(--dim);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -925,9 +926,14 @@ kbd {
   display: flex;
   align-items: center;
   gap: 2px;
-  justify-content: flex-end;
   overflow-x: auto;
   scrollbar-width: none;
+}
+/* Lines up on the right, and still scrolls from the first button when there is no room. */
+
+.app-bar::before {
+  content: '';
+  margin-left: auto;
 }
 .app-bar > * {
   flex: none;
@@ -4204,4 +4210,12 @@ img.ic {
   .wc-hello .row {
     flex-direction: column;
   }
+}
+.app-bar::-webkit-scrollbar,
+.cell-bar::-webkit-scrollbar,
+.lay-opts::-webkit-scrollbar {
+  display: none;
+}
+:root[data-phone] .app-bar::before {
+  display: none;
 }

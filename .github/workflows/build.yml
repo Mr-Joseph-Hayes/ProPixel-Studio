@@ -26,6 +26,8 @@ jobs:
         with: { node-version: 24, cache: npm }
       - run: npm ci
       - run: npm run check
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update -qq && sudo apt-get install -yqq poppler-utils xvfb
       - run: npm run build
       - run: node scripts/tools.mjs ${{ matrix.platform }} ${{ matrix.arch }}
       - name: Put the program together
@@ -120,6 +122,7 @@ jobs:
           cp -R "$RUNNER_TEMP/ios/Build/Products/Release-iphoneos/App.app" "$RUNNER_TEMP/ipa/Payload/"
           cd "$RUNNER_TEMP/ipa" && zip -qry "$GITHUB_WORKSPACE/OS Release Packages/ProPixel-Studio-$V-iPhone-unsigned.ipa" Payload
       - name: Start it on a simulated iPhone
+        timeout-minutes: 20
         working-directory: mobile/ios/App
         run: |
           mkdir -p "$GITHUB_WORKSPACE/shots"
@@ -127,7 +130,7 @@ jobs:
           ID=$(xcrun simctl list devices available -j | node -e 'const d=JSON.parse(require("fs").readFileSync(0));const a=Object.entries(d.devices).filter(([k])=>/iOS/.test(k)).flatMap(([,v])=>v).filter(x=>/iPhone/.test(x.name));const p=a.find(x=>/Pro$/.test(x.name))||a[0];console.log(p.udid)')
           xcrun simctl boot "$ID"; xcrun simctl bootstatus "$ID" -b
           xcrun simctl install "$ID" "$RUNNER_TEMP/sim/Build/Products/Debug-iphonesimulator/App.app"
-          xcrun simctl launch "$ID" studio.propixel.app; sleep 20
+          xcrun simctl launch "$ID" studio.propixel.app; sleep 45
           xcrun simctl io "$ID" screenshot "$GITHUB_WORKSPACE/shots/iphone-home.png"
           xcrun simctl spawn "$ID" launchctl list | grep -q studio.propixel.app
       - uses: actions/upload-artifact@v7

@@ -713,7 +713,7 @@ function ipc() {
         Promise.all([run('-encoders'), run('-decoders')]).then(([a, b]) => {
           const parse = (t: string) =>
             t
-              .split('\n')
+              .split(/\r?\n/) // Windows ends its lines differently
               .map((l) => /^ ([VAS])[F.][S.][X.][B.][D.] (\S+)\s+(.*)$/.exec(l))
               .filter((m) => m && m[2] !== '=')
               .map((m) => ({ type: m![1], id: m![2], name: m![3] }));
