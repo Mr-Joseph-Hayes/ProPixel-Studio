@@ -8,7 +8,13 @@ export async function launch(files = [], o = {}) {
   const env = { ...process.env, PROPIXEL_DATA_DIR: data, PROPIXEL_MULTI: '1', ...(o.displays ? { PROPIXEL_TEST_DISPLAYS: JSON.stringify(o.displays) } : {}) };
   const app = await _electron.launch({ executablePath: o.exe ?? path.join(ROOT, 'node_modules/electron/dist/electron'), args: [...(o.exe ? [] : [ROOT]), '--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', ...files], env });
   const errors = []; const hook = (p) => { p.on('pageerror', (e) => errors.push(String(e.stack ?? e).slice(0, 700))); p.on('console', (m) => { if (['error', 'warning'].includes(m.type()) && !/Autofill|GPU stall|GL Driver|swiftshader|willReadFrequently/i.test(m.text())) errors.push(m.text().slice(0, 600)); }); }; app.on('window', hook);
-  const page = await app.firstWindow(); hook(page); await page.waitForLoadState('domcontentloaded'); return { app, page, errors, data };
+  const page = await app.firstWindow(); page.setDefaultTimeout(6000); hook(page); await page.waitForLoadState('domcontentloaded'); return { app, page, errors, data };
+}
+/** Starts the workspace with one app showing, and opens the files in it. */
+export async function openApp(id, files = [], o = {}) {
+  const r = await launch(files.length ? files : [path.join(SAMPLES, 'coffee.png')], o); await wait(900); await r.page.goto(`propixel://app/index.html?role=workspace&display=1&apps=${id}`); await r.page.waitForFunction((i) => document.querySelector('.app-' + i)?.inst, id, { timeout: 20000 });
+  if (files.length) await r.page.evaluate(async ([i, f]) => { const refs = await Promise.all(f.map((p) => window.propixel.refFromPath(p))); document.querySelector('.app-' + i).inst.open(refs); }, [id, files]);
+  r.errors.length = 0; return r;
 }
 export const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 export async function shot(p, n) { await p.screenshot({ path: path.join(SHOTS, n + '.png') }); }
