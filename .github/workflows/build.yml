@@ -4,7 +4,7 @@ on:
     branches: [main, build]
     tags: ['v*']
   workflow_dispatch:
-concurrency: { group: "${{ github.ref }}", cancel-in-progress: true }
+concurrency: { group: '${{ github.ref }}', cancel-in-progress: true }
 permissions: { contents: read }
 
 jobs:
@@ -15,7 +15,15 @@ jobs:
         include:
           - { name: Windows, os: windows-latest, platform: win32, arch: x64, flag: --win, dir: win-unpacked, exe: win-unpacked/ProPixel Studio.exe }
           - { name: Linux, os: ubuntu-latest, platform: linux, arch: x64, flag: --linux, dir: linux-unpacked, exe: linux-unpacked/propixel-studio }
-          - { name: Mac-Apple-Silicon, os: macos-latest, platform: darwin, arch: arm64, flag: --mac, dir: mac-arm64/ProPixel Studio.app, exe: mac-arm64/ProPixel Studio.app/Contents/MacOS/ProPixel Studio }
+          - {
+              name: Mac-Apple-Silicon,
+              os: macos-latest,
+              platform: darwin,
+              arch: arm64,
+              flag: --mac,
+              dir: mac-arm64/ProPixel Studio.app,
+              exe: mac-arm64/ProPixel Studio.app/Contents/MacOS/ProPixel Studio,
+            }
           - { name: Mac-Intel, os: macos-latest, platform: darwin, arch: x64, flag: --mac, dir: mac/ProPixel Studio.app }
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
@@ -47,7 +55,7 @@ jobs:
         run: node tests/print-shots.mjs shots 800 launcher arrange iv vv vs1 ph1 fm2 fm3 sn5 il3 wc3
       - uses: actions/upload-artifact@v7
         if: always()
-        with: { name: "shots-${{ matrix.name }}", path: shots, if-no-files-found: ignore, retention-days: 7 }
+        with: { name: 'shots-${{ matrix.name }}', path: shots, if-no-files-found: ignore, retention-days: 7 }
       - uses: actions/upload-artifact@v7
         if: always()
         with:
@@ -75,7 +83,7 @@ jobs:
           mkdir -p "OS Release Packages"
           cp mobile/android/app/build/outputs/apk/release/app-release.apk "OS Release Packages/ProPixel-Studio-$(node -p "require('./package.json').version")-Android.apk"
       - uses: actions/upload-artifact@v7
-        with: { name: package-Android, path: "OS Release Packages/*.apk", retention-days: 7, compression-level: 0 }
+        with: { name: package-Android, path: 'OS Release Packages/*.apk', retention-days: 7, compression-level: 0 }
       - name: Allow the emulator to use the processor directly
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -130,12 +138,19 @@ jobs:
           ID=$(xcrun simctl list devices available -j | node -e 'const d=JSON.parse(require("fs").readFileSync(0));const a=Object.entries(d.devices).filter(([k])=>/iOS/.test(k)).flatMap(([,v])=>v).filter(x=>/iPhone/.test(x.name));const p=a.find(x=>/Pro$/.test(x.name))||a[0];console.log(p.udid)')
           xcrun simctl boot "$ID"; xcrun simctl bootstatus "$ID" -b
           xcrun simctl install "$ID" "$RUNNER_TEMP/sim/Build/Products/Debug-iphonesimulator/App.app"
-          xcrun simctl launch --console-pty "$ID" studio.propixel.app > "$RUNNER_TEMP/app.log" 2>&1 &
-          for n in 1 2 3; do sleep 30; xcrun simctl io "$ID" screenshot "$GITHUB_WORKSPACE/shots/iphone-home-$n.png"; done
-          echo "--- what the app said"; cut -c1-600 "$RUNNER_TEMP/app.log" | tail -80; echo "--- end"
-          xcrun simctl spawn "$ID" launchctl list | grep -q studio.propixel.app
+          xcrun simctl launch "$ID" studio.propixel.app
+          for n in 1 2 3; do sleep 25; xcrun simctl io "$ID" screenshot "$GITHUB_WORKSPACE/shots/iphone-home-$n.png"; done
+          xcrun simctl spawn "$ID" launchctl list | grep studio.propixel.app
+          xcrun simctl terminate "$ID" studio.propixel.app
+          (script -q "$RUNNER_TEMP/app.log" xcrun simctl launch --console-pty "$ID" studio.propixel.app < /dev/null > /dev/null 2>&1 &)
+          sleep 40; echo "--- what the app said"; cut -c1-600 "$RUNNER_TEMP/app.log" | tail -80; echo "--- end"
+      - name: Every app in Safari's engine at phone size
+        if: always()
+        timeout-minutes: 12
+        env: { PP_ENGINE: webkit, PP_SHOTS: shots }
+        run: npx playwright install webkit && node tests/phone.test.mjs
       - uses: actions/upload-artifact@v7
-        with: { name: package-iPhone, path: "OS Release Packages/*.ipa", retention-days: 7, compression-level: 0 }
+        with: { name: package-iPhone, path: 'OS Release Packages/*.ipa', retention-days: 7, compression-level: 0 }
       - name: Pictures from the test
         if: always()
         run: node tests/print-shots.mjs shots 400
@@ -151,9 +166,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
-        with: { pattern: package-*, merge-multiple: true, path: "OS Release Packages" }
+        with: { pattern: package-*, merge-multiple: true, path: 'OS Release Packages' }
       - name: Publish
-        env: { GH_TOKEN: "${{ github.token }}" }
+        env: { GH_TOKEN: '${{ github.token }}' }
         run: |
           cd "OS Release Packages" && rm -f README.md *.blockmap *.yml && sha256sum * > SHA256SUMS.txt
           gh release create "$GITHUB_REF_NAME" --title "ProPixel Studio ${GITHUB_REF_NAME#v}" --notes-file ../RELEASE-NOTES.md *

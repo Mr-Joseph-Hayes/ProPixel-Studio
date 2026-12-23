@@ -1,5 +1,5 @@
 // The phone build in a phone-size browser with touch, without the desktop parts.
-import { chromium } from 'playwright';
+import { chromium, webkit } from 'playwright';
 import { spawn, execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -12,17 +12,20 @@ const srv = spawn(process.execPath, [path.join(ROOT, 'node_modules/vite/bin/vite
 });
 process.on('exit', () => srv.kill());
 for (let i = 0; i < 60 && !(await fetch('http://localhost:5207/').catch(() => null)); i++) await wait(200);
-const b = await chromium.launch({
-  executablePath: process.env.PP_CHROMIUM || undefined,
-  args: [
-    '--use-gl=angle',
-    '--use-angle=swiftshader',
-    '--enable-unsafe-swiftshader',
-    '--use-fake-device-for-media-stream',
-    '--use-fake-ui-for-media-stream',
-    '--autoplay-policy=no-user-gesture-required',
-  ],
-});
+const safari = process.env.PP_ENGINE === 'webkit'; // The engine iPhones use
+const b = safari
+  ? await webkit.launch()
+  : await chromium.launch({
+      executablePath: process.env.PP_CHROMIUM || undefined,
+      args: [
+        '--use-gl=angle',
+        '--use-angle=swiftshader',
+        '--enable-unsafe-swiftshader',
+        '--use-fake-device-for-media-stream',
+        '--use-fake-ui-for-media-stream',
+        '--autoplay-policy=no-user-gesture-required',
+      ],
+    });
 const errors = [];
 const step = async (n, f) => {
   try {
@@ -48,11 +51,12 @@ async function phone(o = {}) {
     hasTouch: true,
     isMobile: true,
     acceptDownloads: true,
-    permissions: ['camera', 'microphone'],
+    ...(safari ? {} : { permissions: ['camera', 'microphone'] }),
     ...o,
   });
   const p = await c.newPage();
   p.setDefaultTimeout(6000);
+  if (safari) p.on('console', (m) => m.type() === 'error' && console.log('       console:', m.text().slice(0, 300)));
   p.on('pageerror', (e) => errors.push(String(e.stack ?? e).slice(0, 500)));
   return p;
 }

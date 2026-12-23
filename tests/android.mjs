@@ -71,8 +71,21 @@ await step('open with', async () => {
   await wait(4000);
   const p = await app();
   const t = await p.title();
+  // Looks at the screen itself: the title alone would not show a black picture.
+  let seen = 0;
+  for (let i = 0; i < 12 && !seen; i++) {
+    await wait(2500);
+    const png = (await phone.screenshot()).toString('base64');
+    seen = await p.evaluate(async (d) => {
+      const b = await createImageBitmap(await (await fetch('data:image/png;base64,' + d)).blob()),
+        c = new OffscreenCanvas(b.width, b.height).getContext('2d');
+      c.drawImage(b, 0, 0);
+      const x = c.getImageData(b.width / 2 - 40, b.height * 0.55 - 40, 80, 80).data;
+      return x.reduce((a, v, k) => a + (k % 4 < 3 ? v : 0), 0) / 19200 > 25 ? 1 : 0;
+    }, png);
+  }
   await snap('open-with');
-  check('a picture opened from another app shows in Image Viewer', /chelsea/.test(t), `${id} ${t}`);
+  check('a picture opened from another app shows in Image Viewer', /chelsea/.test(t) && seen > 0, `${id} ${t} ${seen}`);
 });
 await step('save', async () => {
   const p = await app();

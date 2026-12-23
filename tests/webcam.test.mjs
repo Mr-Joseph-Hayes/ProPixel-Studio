@@ -98,13 +98,21 @@ await step('two', async () => {
   });
   await wait(500);
   await shot(page, 'wc4');
+  const keyed = await page
+    .waitForFunction(
+      () => {
+        A.paint();
+        const d = A.canvas.getContext('2d').getImageData(40, 650, 1, 1).data;
+        return d[0] > d[1];
+      },
+      null,
+      { timeout: 15000 },
+    )
+    .catch(() => null);
   check(
     'green screen puts a picture behind',
-    await page.evaluate(() => {
-      A.paint();
-      const d = A.canvas.getContext('2d').getImageData(40, 650, 1, 1).data;
-      return d[0] > d[1];
-    }),
+    !!keyed,
+    await page.evaluate(() => JSON.stringify([...A.canvas.getContext('2d').getImageData(40, 650, 1, 1).data, A.cam.on, A.o.scene])),
   );
 });
 await step('white balance', async () => {
