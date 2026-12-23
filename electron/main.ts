@@ -34,6 +34,7 @@ protocol.registerSchemesAsPrivileged([
 ]);
 
 app.commandLine.appendSwitch('enable-features', 'PlatformHEVCDecoderSupport,PlatformHEVCEncoderSupport');
+app.commandLine.appendSwitch('enable-unsafe-swiftshader'); // Draws in software when there is no usable graphics card
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 
 function tool(name: 'ffmpeg' | 'ffprobe'): string {

@@ -1329,7 +1329,7 @@ export const LAYOUTS: Record<'5.1' | '7.1' | '7.1.4', { names: string[]; dirs: (
   '7.1.4': {
     names: ['L', 'R', 'C', 'LFE', 'Lb', 'Rb', 'Ls', 'Rs', 'Ltf', 'Rtf', 'Ltr', 'Rtr'],
     dirs: [S(-30), S(30), S(0), null, S(-145), S(145), S(-90), S(90), S(-45, 45), S(45, 45), S(-135, 45), S(135, 45)],
-    ff: '7.1.4',
+    ff: 'FL+FR+FC+LFE+BL+BR+SL+SR+TFL+TFR+TBL+TBR', // Older ffmpeg versions do not know the name 7.1.4
   },
 };
 export const chansOf = (m: OutMode) => (m in LAYOUTS ? LAYOUTS[m as '5.1'].names.length : 2);

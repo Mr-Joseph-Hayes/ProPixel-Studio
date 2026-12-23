@@ -5,6 +5,12 @@ import os from 'node:os';
 export const ROOT = path.resolve(import.meta.dirname, '..');
 export const SAMPLES = process.env.PP_SAMPLES || path.join(ROOT, 'tests/samples');
 export const SHOTS = process.env.PP_SHOTS || path.join(os.tmpdir(), 'shots');
+// Test machines have no graphics card. Each system has its own stand-in.
+const GPU = {
+  linux: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
+  win32: ['--use-angle=d3d11-warp', '--ignore-gpu-blocklist'],
+  darwin: ['--ignore-gpu-blocklist'],
+}[process.platform];
 /** A desk with three monitors: a main monitor, one on the left, and a portrait one on the right. */
 const D = (id, x, y, width, height) => ({
   id,
@@ -26,16 +32,7 @@ export async function launch(files = [], o = {}) {
   };
   const app = await _electron.launch({
     executablePath: (o.exe ??= process.env.PP_EXE) ?? path.join(ROOT, 'node_modules/electron/dist/electron'),
-    args: [
-      ...(o.exe ? [] : [ROOT]),
-      '--no-sandbox',
-      '--use-gl=angle',
-      '--use-angle=swiftshader',
-      '--enable-unsafe-swiftshader',
-      '--use-fake-device-for-media-stream',
-      '--use-fake-ui-for-media-stream',
-      ...files,
-    ],
+    args: [...(o.exe ? [] : [ROOT]), '--no-sandbox', ...GPU, '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', ...files],
     env,
   });
   const errors = [];
