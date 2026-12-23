@@ -1,7 +1,7 @@
 import { APPS, AppCtx, AppId, AppInstance, appDef, Command, homeFor, PROJECT_APP } from '../core/apps';
 import { btn, clamp, fail, fill, h, icon, menu, MenuItem, segmented, toast, typing, resizer } from '../core/ui';
 import { logo } from '../core/icons';
-import { bus, desktop, FileRef, isMac, isPhone, load, modKey, onSetting, pickFiles, refFromPath, store } from '../core/platform';
+import { bus, desktop, FileRef, isMac, isPhone, load, modKey, onSetting, pickFiles, refFromBlob, refFromPath, store } from '../core/platform';
 import { FILTERS, ext } from '../core/formats';
 import { dropRefs, setOpener, shelf, shelfPanel } from '../core/shelf';
 import { displays, fit, launch, Layout, saved, Screen, SPLITS, STARTERS, starter } from './layout';
@@ -11,7 +11,7 @@ import { openSettings, shortcutsDialog } from './settings';
 interface Cell { el: HTMLElement; head: HTMLElement; body: HTMLElement; bar: HTMLElement; app: AppId | null; live: Map<AppId, { inst: AppInstance; el: HTMLElement; bar: HTMLElement; ctx: AppCtx; title: string }>; pending: Map<AppId, [FileRef[], Record<string, unknown> | undefined][]> }
 
 export async function workspace(host: HTMLElement, q: URLSearchParams) {
-  Object.assign(window, { propixel: { refFromPath } }); // For automation and tests
+  Object.assign(window, { propixel: { refFromPath, refFromBlob } }); // For automation and tests
   let layout: Layout | null = q.get('layout') ? JSON.parse(q.get('layout')!) : null; const displayId = Number(q.get('display') || 0);
   let screen: Screen = layout?.screens.find((s) => s.display === displayId) ?? { display: displayId, split: 'one', apps: [(q.get('apps') as AppId) ?? null] };
   let cells: Cell[] = [], active = 0, solo = -1;
@@ -34,7 +34,8 @@ export async function workspace(host: HTMLElement, q: URLSearchParams) {
       const el = h('div', { class: 'app app-' + a }), bar = h('div', { class: 'app-bar' }); c.body.append(el); c.bar.append(bar); el.append(h('div', { class: 'loading' }, icon(appDef(a).icon)));
       try {
         const m = await appDef(a).mount(); if (!el.isConnected) return; el.replaceChildren();
-        const entry = { inst: null as unknown as AppInstance, el, bar, title: '', ctx: null as unknown as AppCtx }; const ctx: AppCtx = { root: el, bar, id: a, pro: proOf(a), phone: isPhone, setTitle: (t) => { entry.title = t; drawTitle(c); announce(); } }; entry.ctx = ctx; entry.inst = m.default(ctx); Object.assign(el, { inst: entry.inst }); c.live.set(a, entry); (c.pending.get(a) ?? []).forEach(([r, x]) => entry.inst.open?.(r, x)); c.pending.delete(a);
+        const entry = { inst: null as unknown as AppInstance, el, bar, title: '', ctx: null as unknown as AppCtx }; const ctx: AppCtx = { root: el, bar, id: a, pro: proOf(a), phone: isPhone, setTitle: (t) => { entry.title = t; drawTitle(c); announce(); } }; entry.ctx = ctx; entry.inst = m.default(ctx); Object.assign(el, { inst: entry.inst }); c.live.set(a, entry);
+        if (isPhone) bar.prepend(btn('Panels', (e) => { const off = el.classList.toggle('nopanel'); (e.currentTarget as HTMLElement).setAttribute('aria-pressed', String(!off)); requestAnimationFrame(() => entry.inst.resize?.()); }, { icon: 'panel-bottom', iconOnly: true, title: 'Show or hide the panels' })); (c.pending.get(a) ?? []).forEach(([r, x]) => entry.inst.open?.(r, x)); c.pending.delete(a);
       } catch (e) { console.error(e); el.replaceChildren(h('div', { class: 'empty' }, icon('triangle-alert'), h('p', null, `${appDef(a).name} could not start. ${(e as Error).message}`), btn('Try again', () => { el.remove(); bar.remove(); c.live.delete(a); void show(c, a); }))); }
     } else requestAnimationFrame(() => c.live.get(a)?.inst.resize?.());
     drawHead(c); announce();

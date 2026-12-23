@@ -18,7 +18,8 @@ const START: Options = {
   scene: 'cam', size: '1920x1080', fps: 30, mirror: true, corner: 3, pip: 26, round: 'circle', count: 3, quality: 'high', format: 'mp4',
   key: { on: false, color: '#1fae3a', tol: 40, soft: 20, spill: 70 }, look: 'clean', mic: '', cam: '', cam2: '', gain: 100, hear: false, title: '', sub: '', showTitle: false, back: '#11151a',
 };
-const SCENES: [Scene, string, string][] = [['cam', 'Camera', 'user-round'], ['screen', 'Screen', 'monitor'], ['pip', 'Screen and camera', 'picture-in-picture-2'], ['side', 'Side by side', 'columns-2'], ['two', 'Two cameras', 'users-round']];
+const canScreen = !!desktop || !!navigator.mediaDevices?.getDisplayMedia;
+const SCENES: [Scene, string, string][] = ([['cam', 'Camera', 'user-round'], ['screen', 'Screen', 'monitor'], ['pip', 'Screen and camera', 'picture-in-picture-2'], ['side', 'Side by side', 'columns-2'], ['two', 'Two cameras', 'users-round']] as [Scene, string, string][]).filter(([id]) => canScreen || id === 'cam');
 const SIZES = [['1280x720', '720p'], ['1920x1080', 'Full HD'], ['2560x1440', '1440p'], ['3840x2160', '4K'], ['1080x1920', 'Phone, upright'], ['1080x1080', 'Square']];
 const BITS = { good: 0.08, high: 0.16, max: 0.4 };
 
@@ -86,7 +87,7 @@ class Webcam implements AppInstance {
   private lastSize = '';
 
   constructor(public ctx: AppCtx) {
-    this.hello = h('div', { class: 'wc-hello' }, art('webcam-studio'), h('h2', null, 'Ready to record'), h('p', null, 'Your camera and microphone stay off until you turn them on.'), h('div', { class: 'row' }, btn('Turn on camera', () => void this.turnOn(), { kind: 'solid', cls: 'big' }), btn('Record the screen', () => void this.pickScreen('screen'), { cls: 'big' })));
+    this.hello = h('div', { class: 'wc-hello' }, art('webcam-studio'), h('h2', null, 'Ready to record'), h('p', null, 'Your camera and microphone stay off until you turn them on.'), h('div', { class: 'row' }, btn('Turn on camera', () => void this.turnOn(), { kind: 'solid', cls: 'big' }), canScreen && btn('Record the screen', () => void this.pickScreen('screen'), { cls: 'big' })));
     this.adj = adjustPanel({ get: () => this.dev, set: (d, done) => { this.dev = clone(d); if (done) { store('webcam.dev', this.dev); this.adj.sync(); } }, engine: () => this.eng(), pickWb: () => this.pick('wb'), parts: ['looks', 'light', 'color', 'detail', 'curve', 'grade', 'effects'] });
     this.recB = h('button', { type: 'button', class: 'recb wc-rec', 'aria-label': 'Record', 'data-tip': 'Record  R', onclick: () => void this.toggleRec() }, h('i')) as HTMLButtonElement;
     this.pauseB = btn('Pause', () => this.pause(), { icon: 'pause', iconOnly: true, cls: 'wc-side' });
