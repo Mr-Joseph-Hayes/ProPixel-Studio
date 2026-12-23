@@ -1,0 +1,24 @@
+# Puts packages that already passed their tests onto a release, so it does not have to wait for every system to be rebuilt.
+name: Fill a release
+on:
+  workflow_dispatch:
+    inputs:
+      tag: { description: 'Release to fill, such as v1.0.0', required: true }
+      packages: { description: 'Where each package comes from, as name=run, separated by spaces', required: true }
+permissions: { contents: write, actions: read }
+jobs:
+  fill:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+          PACKAGES: ${{ inputs.packages }}
+        run: |
+          mkdir out
+          for p in $PACKAGES; do gh run download "${p#*=}" -n "package-${p%%=*}" -D out; done
+          cd out && rm -f README.md *.blockmap *.yml && sha256sum * | tee SHA256SUMS.txt
+          gh release upload "$TAG" --clobber *
+          gh release edit "$TAG" --title "ProPixel Studio ${TAG#v}" --notes-file ../RELEASE-NOTES.md
