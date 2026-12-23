@@ -161,7 +161,7 @@ class Illustrator implements AppInstance {
   private ro: ResizeObserver;
   private fonts = ['Barlow', 'Barlow Semi Condensed', 'Arial', 'Georgia', 'Times New Roman', 'Courier New'];
   private redraw = frame(() => this.drawOver());
-  private keep = debounce(() => void this.serialize().then((d) => kv.set('auto:art', d)), 1500);
+  private keep = debounce(() => void this.serialize().then((d) => kv.keep('auto:art', d)), 1500);
 
   constructor(public ctx: AppCtx) {
     const B = (l: string, f: () => void, i: string, key = '') => btn(l, f, { icon: i, iconOnly: true, key });

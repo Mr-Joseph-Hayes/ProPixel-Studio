@@ -108,6 +108,17 @@ await Promise.all(
       }));
       check(`${id} fits a phone`, r.over <= 0, JSON.stringify(r));
       if (r.small.length) console.log('       past the edge:', id, r.small.join(' | '));
+      if (id === 'film' || id === 'sound') {
+        await p.reload();
+        await p.getByText('Open it', { exact: true }).click({ timeout: 15000 });
+        await wait(1500);
+        const back = await p.evaluate((i) => {
+          const d = document.querySelector('.app-' + i).inst.doc;
+          return d.tracks.flatMap((t) => t.clips ?? []).length;
+        }, id);
+        check(`${id} comes back after a restart`, back > 0, back);
+        await shot(p, 'ph-back-' + id);
+      }
       if (id === 'film') {
         await p.locator('.fm').evaluate(() =>
           document

@@ -102,9 +102,9 @@ Every change is built and tested automatically by [GitHub Actions](../../actions
 | --- | --- | --- |
 | **Windows** (Windows Server, 64-bit) | All seven apps, three monitors, recording, playing, editing, exporting | NVIDIA, AMD and Intel video encoders |
 | **Linux** (Ubuntu, 64-bit) | The same tests | Other distributions |
-@@MAC@@
+| **Mac** (Apple silicon) | The same tests, except window positions on several monitors | The Intel download is built but has not been run |
 | **Android** (emulated phone) | Every app opens, a photo opens from another app, a picture saves to the gallery | A real phone |
-@@IPHONE@@
+| **iPhone** | The app starts on a simulated iPhone. In Safari's engine at phone size, every app opens and a film exports | A real iPhone, which needs a signed build |
 
 The test machines have no graphics card, no speakers and no real camera, so colour on a real screen, sound by ear and speed on real hardware still need people. If something is off on yours, please [open an issue](../../issues).
 

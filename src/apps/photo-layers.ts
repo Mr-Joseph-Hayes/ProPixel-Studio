@@ -596,6 +596,7 @@ export class LayerEditor {
     if (this.hist.length > 60) this.hist.shift();
     this.hi = this.hist.length;
     this.dirtyDoc = true;
+    this.autosave();
   }
   /** Runs an edit to the layer list or a layer's settings as one undo step. */
   change(what: string, f: () => void, live = false) {
@@ -2665,9 +2666,15 @@ export class LayerEditor {
   get steps() {
     return this.hist.slice(0, this.hi).map((x) => x.what);
   }
-  autosave() {
+  /** Keeps a copy on this device a few seconds after the last change, for after a crash. */
+  private autosave() {
     clearTimeout(this.saveT);
-    if (this.dirtyDoc) this.saveT = window.setTimeout(() => void this.project().then((b) => kv.set('auto:photo', b)), 4000);
+    this.saveT = window.setTimeout(() => {
+      if (this.dirtyDoc && this.doc)
+        void this.project()
+          .then((b) => kv.keep('auto:photo', b))
+          .catch(() => {});
+    }, 4000);
   }
 }
 const PAINT = new Set<Tool>(['brush', 'eraser', 'clone', 'heal', 'dodge', 'burn', 'soften', 'smudge']);

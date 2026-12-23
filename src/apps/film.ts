@@ -498,7 +498,7 @@ export class FilmApp implements AppInstance {
     this.undoB && (this.undoB.disabled = this.hi <= 0);
     this.redoB && (this.redoB.disabled = true);
   }
-  private keep = debounce(() => void kv.set('auto:film', structuredClone(this.doc)), 1500);
+  private keep = debounce(() => void kv.keep('auto:film', structuredClone(this.doc)), 1500);
   change(what: string, f: () => void) {
     f();
     this.commit(what);

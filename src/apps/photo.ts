@@ -6,7 +6,7 @@ import { FILTERS, ext } from '../core/formats';
 import { loadPicture, Meta, readMeta, thumb } from '../core/images';
 import { kv } from '../core/kv';
 import { devOf, libraryReady, markOf, setDev, setMark } from '../core/library';
-import { bus, byName, desktop, FileRef, listFolder, load, modKey, pickFiles, pickFolder, siblings, store } from '../core/platform';
+import { refFromBlob, bus, byName, desktop, FileRef, listFolder, load, modKey, pickFiles, pickFolder, siblings, store } from '../core/platform';
 import { dragRefs, sendMenu, shelf } from '../core/shelf';
 import { slideshowDialog } from '../core/slideshow';
 import { Stage } from '../core/stage';
@@ -1230,6 +1230,16 @@ export default function mount(ctx: AppCtx): AppInstance {
       arrange(k);
     }
   }
+  void kv
+    .get<Blob>('auto:photo')
+    .then((b) => {
+      if (!b || layers || cur()) return;
+      toast('Your last layered picture was kept.', {
+        ms: 12000,
+        action: { label: 'Open it', run: () => void openRefs([refFromBlob(b, 'Kept picture.ppphoto')]) },
+      });
+    })
+    .catch(() => {});
   const pick = async (add = false) => {
     const r = await pickFiles({ filters: [{ ...FILTERS.pictures, extensions: [...FILTERS.pictures.extensions, 'ppphoto'] }, FILTERS.all] });
     if (r.length) void openRefs(r, add);

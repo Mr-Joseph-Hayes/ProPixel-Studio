@@ -98,7 +98,7 @@ export class Media {
         },
       );
       st.path = out;
-      void kv.set(key, out);
+      void kv.set(key, out).catch(() => {}); // Only saves time on the next start
     } catch (e) {
       console.warn(e);
       st.path = '';

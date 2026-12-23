@@ -148,5 +148,14 @@ await page.evaluate(() => {
 });
 const c = await info();
 check('crop', c.w === 300 && c.h === 200, JSON.stringify(c));
+await wait(5500);
+await page.reload();
+await page.getByText('Open it', { exact: true }).click();
+await page.waitForFunction(() => document.querySelector('.app-photo')?.pp.layers?.doc, null, { timeout: 15000 });
+await page.evaluate(() => {
+  window.L = () => document.querySelector('.app-photo').pp.layers;
+});
+const k = await info();
+check('unsaved layers come back after a restart', k.w === 300 && k.h === 200 && k.n === c.n, JSON.stringify([c, k]));
 await app.close();
 finish(errors);

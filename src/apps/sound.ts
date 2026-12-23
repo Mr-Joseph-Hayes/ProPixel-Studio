@@ -396,7 +396,7 @@ export class SoundApp implements AppInstance {
     f();
     this.commit(what);
   }
-  private keep = debounce(() => void kv.set('auto:sound', structuredClone(this.doc)), 1500);
+  private keep = debounce(() => void kv.keep('auto:sound', structuredClone(this.doc)), 1500);
   private restore() {
     this.doc = structuredClone(this.hist[this.hi].doc);
     this.refresh();
