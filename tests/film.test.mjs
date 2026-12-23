@@ -92,11 +92,16 @@ await step('playback', async () => {
     A.seek(0);
     A.toggle();
   });
-  await wait(2200);
-  const t = await page.evaluate(() => A.time);
+  // Compared with the clock in the page, because a busy machine makes any fixed wait unreliable.
+  const now = () => page.evaluate(() => [A.time, performance.now() / 1000]);
+  await page.waitForFunction(() => A.time > 0.3, null, { timeout: 15000 });
+  const a = await now();
+  await wait(1800);
+  const b = await now(),
+    t = (b[0] - a[0]) / (b[1] - a[1]);
   await shot(page, 'fm2');
   await page.evaluate(() => A.toggle());
-  check('plays in real time', t > 1.3 && t < 2.6, t);
+  check('plays in real time', t > 0.85 && t < 1.15, t);
 });
 await step('colour', async () => {
   await page.evaluate(() => {
