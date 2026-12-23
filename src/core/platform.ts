@@ -60,11 +60,13 @@ export async function writePath(p: string, data: Blob | string): Promise<FileRef
 
 export interface Probe { format: { duration?: string; bit_rate?: string; format_long_name?: string; tags?: Record<string, string> }; streams: any[]; chapters?: { start_time: string; end_time: string; tags?: { title?: string } }[] }
 export const probe = (r: FileRef): Promise<Probe> => desktop!.call('probe', r.path);
-export async function ffmpeg(args: string[], onTime?: (s: number) => void, signal?: AbortSignal): Promise<void> {
+export async function ffmpeg(args: string[], onTime?: (s: number) => void, signal?: AbortSignal): Promise<string> {
   const id = uid('j'); const off = desktop!.on('job-progress', (d) => { if (d.id === id) onTime?.(d.seconds); }); const stop = () => desktop!.call('job-cancel', id); signal?.addEventListener('abort', stop);
-  try { await desktop!.call('ffmpeg', id, args); } catch (e) { if (signal?.aborted) throw new DOMException('Stopped', 'AbortError'); throw clean(e); } finally { off(); signal?.removeEventListener('abort', stop); }
+  try { return await desktop!.call('ffmpeg', id, args); } catch (e) { if (signal?.aborted) throw new DOMException('Stopped', 'AbortError'); throw clean(e); } finally { off(); signal?.removeEventListener('abort', stop); }
 }
 export async function ffmpegBytes(args: string[]): Promise<ArrayBuffer> { try { return await desktop!.call('ffmpeg-pipe', args); } catch (e) { throw clean(e); } }
+/** Where a new recording or processed file goes: the ProPixel folder in Music, Videos or Pictures. */
+export const keepPath = (kind: 'music' | 'videos' | 'pictures', name: string): Promise<string> => desktop!.call('keep', kind, name);
 export class Encoder {
   id = uid('e'); static async start(args: string[]) { const e = new Encoder(); await desktop!.call('encode-start', e.id, args); return e; }
   write(b: ArrayBuffer | ArrayBufferLike) { return desktop!.call('encode-write', this.id, b).catch((e) => { throw clean(e); }); }

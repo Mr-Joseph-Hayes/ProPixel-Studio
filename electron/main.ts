@@ -304,6 +304,13 @@ function ipc() {
   });
   h('exists', (_e, p: string) => fs.existsSync(need(p)));
   h('temp', async (_e, name: string) => { const d = path.join(app.getPath('temp'), 'propixel'); await fsp.mkdir(d, { recursive: true }); allow(d); return path.join(d, Date.now().toString(36) + '-' + name.replace(/[^\w.-]+/g, '_')); });
+  /** Deletes a file that ProPixel made in its own temporary folder, and nothing else. */
+  h('discard', async (_e, p: string) => { const d = path.join(app.getPath('temp'), 'propixel'); if (path.dirname(path.resolve(p)) === path.resolve(d)) await fsp.rm(p, { force: true }); });
+  /** A lasting place for things ProPixel makes, such as recordings: Music, Videos or Pictures, in a ProPixel folder. */
+  h('keep', async (_e, kind: 'music' | 'videos' | 'pictures', name: string) => {
+    const d = path.join(process.env.PROPIXEL_DATA_DIR ?? app.getPath(kind), 'ProPixel'); await fsp.mkdir(d, { recursive: true }); allow(d);
+    const e = path.extname(name), b = path.basename(name, e).replace(/[<>:"/\\|?*]+/g, '_'); let p = path.join(d, b + e); for (let i = 2; fs.existsSync(p); i++) p = path.join(d, `${b} ${i}${e}`); return p;
+  });
   h('trash', async (_e, p: string) => shell.trashItem(need(p)));
   h('rename', async (_e, p: string, name: string) => { const to = path.join(path.dirname(need(p)), path.basename(name)); if (fs.existsSync(to)) throw new Error('A file with that name already exists.'); await fsp.rename(p, to); allow(to); return describe(to); });
   h('copy-to', async (_e, p: string, dir: string, move: boolean) => {
@@ -329,7 +336,7 @@ function ipc() {
   }));
   /** Runs ffmpeg. `in:` and `out:` prefixes mark file arguments, which are checked before use. */
   const args = (list: string[]) => list.map((a) => (a.startsWith('in:') ? need(a.slice(3)) : a.startsWith('out:') ? need(a.slice(4)) : a));
-  h('ffmpeg', async (e, id: string, list: string[]) => { const j = startJob(id, args(list), e.sender, false); const code = await j.done; jobs.delete(id); if (code) throw new Error(lastLine(j.err)); });
+  h('ffmpeg', async (e, id: string, list: string[]) => { const j = startJob(id, args(list), e.sender, false); const code = await j.done; jobs.delete(id); if (code) throw new Error(lastLine(j.err)); return j.err; });
   h('encode-start', (e, id: string, list: string[]) => { startJob(id, args(list), e.sender, true); });
   h('encode-write', async (_e, id: string, data: ArrayBuffer) => {
     const j = jobs.get(id); if (!j || j.p.exitCode !== null) throw new Error(j ? lastLine(j.err) : 'Export stopped');
