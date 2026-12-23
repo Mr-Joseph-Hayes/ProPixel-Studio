@@ -1,5 +1,5 @@
 // The phone build in a phone-size browser with touch, without the desktop parts.
-import { chromium } from 'playwright'; import { spawn, execFileSync } from 'node:child_process'; import fs from 'node:fs'; import path from 'node:path'; import ffprobe from 'ffprobe-static'; import { ROOT, SAMPLES, shot, wait, check, finish } from './harness.mjs';
+import { chromium } from 'playwright'; import { spawn, execFileSync } from 'node:child_process'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import ffprobe from 'ffprobe-static'; import { ROOT, SAMPLES, shot, wait, check, finish } from './harness.mjs';
 const srv = spawn(process.execPath, [path.join(ROOT, 'node_modules/vite/bin/vite.js'), 'preview', '--port', '5207', '--strictPort'], { cwd: ROOT, stdio: 'ignore' }); process.on('exit', () => srv.kill()); for (let i = 0; i < 60 && !(await fetch('http://localhost:5207/').catch(() => null)); i++) await wait(200);
 const b = await chromium.launch({ executablePath: process.env.PP_CHROMIUM || undefined, args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--autoplay-policy=no-user-gesture-required'] });
 const errors = []; const step = async (n, f) => { try { await f(); } catch (e) { check(n, false, String(e).slice(0, 400)); } };
@@ -15,7 +15,7 @@ await Promise.all(only.map((id) => step(id, async () => {
   check(`${id} fits a phone`, r.over <= 0, JSON.stringify(r)); if (r.small.length) console.log('       past the edge:', id, r.small.join(' | '));
   if (id === 'film') {
     await p.locator('.fm').evaluate(() => document.querySelector('.app-film').inst.commands().find((c) => /^Export/.test(c.label)).run()); await wait(600); await shot(p, 'ph-film-export');
-    const dl = p.waitForEvent('download', { timeout: 75000 }); dl.catch(() => {}); const sel = p.locator('dialog[open] select'); await sel.nth(0).selectOption({ index: 1 }); await sel.nth(1).selectOption('24'); await p.locator('dialog[open] .btn.solid').last().click(); const d = await dl, out = '/tmp/phone-export.' + d.suggestedFilename().split('.').pop(); await d.saveAs(out);
+    const dl = p.waitForEvent('download', { timeout: 75000 }); dl.catch(() => {}); const sel = p.locator('dialog[open] select'); await sel.nth(0).selectOption({ index: 1 }); await sel.nth(1).selectOption('24'); await p.locator('dialog[open] .btn.solid').last().click(); const d = await dl, out = os.tmpdir() + '/phone-export.' + d.suggestedFilename().split('.').pop(); await d.saveAs(out);
     const i = JSON.parse(execFileSync(ffprobe.path, ['-v', 'error', '-show_streams', '-show_format', '-of', 'json', out])); check('a film exports on a phone', i.streams.some((x) => x.codec_type === 'video') && i.streams.some((x) => x.codec_type === 'audio') && Math.abs(i.format.duration - 8) < 0.3, JSON.stringify(i.streams.map((x) => [x.codec_name, x.duration])));
   }
 })));

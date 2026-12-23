@@ -6,7 +6,9 @@ interface Desktop { call(name: string, ...a: unknown[]): Promise<any>; on(name: 
 export const desktop = (window as unknown as { desktop?: Desktop }).desktop;
 export const isDesktop = !!desktop;
 interface CapWindow { Capacitor?: { isNativePlatform(): boolean; getPlatform(): string } }
-export const isPhone = !!(window as unknown as CapWindow).Capacitor?.isNativePlatform() || (!desktop && matchMedia('(pointer: coarse)').matches);
+/** The Android and iPhone apps, as opposed to a phone browser. */
+export const isNative = !!(window as unknown as CapWindow).Capacitor?.isNativePlatform();
+export const isPhone = isNative || (!desktop && matchMedia('(pointer: coarse)').matches);
 export const isMac = desktop ? desktop.platform === 'darwin' : /Mac/.test(navigator.platform);
 export const modKey = isMac ? '⌘' : 'Ctrl';
 
@@ -51,6 +53,7 @@ export const byName = (a: FileRef, b: FileRef) => coll.compare(a.name, b.name);
 export async function saveAs(name: string, data: Blob | string, filters?: Filter[]): Promise<FileRef | null> {
   const blob = typeof data === 'string' ? new Blob([data], { type: 'text/plain' }) : data;
   if (desktop) { const p = await desktop.call('pick-save', { name, filters: filters ?? [{ name: ext(name).toUpperCase(), extensions: [ext(name)] }] }); if (!p) return null; return refFromDesc(await desktop.call('write', p, await blob.arrayBuffer())); }
+  if (isNative) { const [{ saveOnPhone }, { toast }] = await Promise.all([import('./phone'), import('./ui')]); const { where } = await saveOnPhone(name, blob); toast(`Saved to ${where}.`, { kind: 'ok' }); return refFromBlob(blob, name); }
   const f = new File([blob], name, { type: blob.type });
   if (isPhone && navigator.canShare?.({ files: [f] })) { try { await navigator.share({ files: [f] }); return refFromBlob(f, name); } catch (e) { if ((e as Error).name === 'AbortError') return null; } }
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); return refFromBlob(blob, name);

@@ -1,12 +1,12 @@
 import { _electron } from 'playwright'; import path from 'node:path'; import fs from 'node:fs'; import os from 'node:os';
-export const ROOT = path.resolve(import.meta.dirname, '..'); export const SAMPLES = process.env.PP_SAMPLES || '/tmp/samples'; export const SHOTS = process.env.PP_SHOTS || '/tmp/shots';
+export const ROOT = path.resolve(import.meta.dirname, '..'); export const SAMPLES = process.env.PP_SAMPLES || path.join(ROOT, 'tests/samples'); export const SHOTS = process.env.PP_SHOTS || path.join(os.tmpdir(), 'shots');
 /** A desk with three monitors: a main monitor, one on the left, and a portrait one on the right. */
 const D = (id, x, y, width, height) => ({ id, label: '', bounds: { x, y, width, height }, workArea: { x, y, width, height: height - 40 }, scaleFactor: 1, displayFrequency: 60 });
 export const DESK = [D(1, 1920, 714, 1920, 1080), D(2, 0, 714, 1920, 1080), D(3, 3840, 0, 1080, 1920)];
 export async function launch(files = [], o = {}) {
   fs.mkdirSync(SHOTS, { recursive: true }); const data = o.data ?? fs.mkdtempSync(path.join(os.tmpdir(), 'pp-'));
   const env = { ...process.env, PROPIXEL_DATA_DIR: data, PROPIXEL_MULTI: '1', ...(o.displays ? { PROPIXEL_TEST_DISPLAYS: JSON.stringify(o.displays) } : {}) };
-  const app = await _electron.launch({ executablePath: o.exe ?? path.join(ROOT, 'node_modules/electron/dist/electron'), args: [...(o.exe ? [] : [ROOT]), '--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', ...files], env });
+  const app = await _electron.launch({ executablePath: (o.exe ??= process.env.PP_EXE) ?? path.join(ROOT, 'node_modules/electron/dist/electron'), args: [...(o.exe ? [] : [ROOT]), '--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', ...files], env });
   const errors = []; const hook = (p) => { p.on('pageerror', (e) => errors.push(String(e.stack ?? e).slice(0, 700))); p.on('console', (m) => { if (['error', 'warning'].includes(m.type()) && !/Autofill|GPU stall|GL Driver|swiftshader|willReadFrequently/i.test(m.text())) errors.push(m.text().slice(0, 600)); }); }; app.on('window', hook);
   if (process.env.PP_LOG) app.process().stderr.on('data', (d) => process.stderr.write(d)); const page = await app.firstWindow(); page.setDefaultTimeout(6000); hook(page); await page.waitForLoadState('domcontentloaded'); return { app, page, errors, data };
 }

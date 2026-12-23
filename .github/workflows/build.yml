@@ -1,0 +1,136 @@
+name: Build and test
+on:
+  push:
+    branches: [main, build]
+    tags: ['v*']
+  workflow_dispatch:
+concurrency: { group: "${{ github.ref }}", cancel-in-progress: true }
+permissions: { contents: read }
+
+jobs:
+  desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Windows, os: windows-latest, platform: win32, arch: x64, flag: --win, exe: win-unpacked/ProPixel Studio.exe }
+          - { name: Linux, os: ubuntu-latest, platform: linux, arch: x64, flag: --linux, exe: linux-unpacked/propixel-studio }
+          - { name: Mac-Apple-Silicon, os: macos-latest, platform: darwin, arch: arm64, flag: --mac, exe: mac-arm64/ProPixel Studio.app/Contents/MacOS/ProPixel Studio }
+          - { name: Mac-Intel, os: macos-latest, platform: darwin, arch: x64, flag: --mac }
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run check
+      - run: npm run build
+      - run: node scripts/tools.mjs ${{ matrix.platform }} ${{ matrix.arch }}
+      - run: npx electron-builder --config electron-builder.config.cjs ${{ matrix.flag }} --${{ matrix.arch }} --publish never
+      - name: Test the finished package
+        if: matrix.exe
+        shell: bash
+        env: { PP_SHOTS: shots }
+        run: |
+          export PP_EXE="$PWD/OS Release Packages/${{ matrix.exe }}"
+          if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a -s "-screen 0 4920x1920x24" node tests/run.mjs shell play show video photo art sound film film2 webcam engine; else node tests/run.mjs shell play show video photo art sound film film2 webcam engine; fi
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: "shots-${{ matrix.name }}", path: shots, if-no-files-found: ignore, retention-days: 7 }
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: package-${{ matrix.name }}
+          path: OS Release Packages/ProPixel-Studio-*
+          retention-days: 7
+          compression-level: 0
+
+  android:
+    name: Android
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm }
+      - uses: actions/setup-java@v6
+        with: { distribution: temurin, java-version: 21, cache: gradle }
+      - run: npm ci
+      - run: npm run build:web
+      - run: npx cap sync android
+      - run: ./gradlew --no-daemon assembleRelease assembleDebug
+        working-directory: mobile/android
+      - run: |
+          mkdir -p "OS Release Packages"
+          cp mobile/android/app/build/outputs/apk/release/app-release.apk "OS Release Packages/ProPixel-Studio-$(node -p "require('./package.json').version")-Android.apk"
+      - uses: actions/upload-artifact@v7
+        with: { name: package-Android, path: "OS Release Packages/*.apk", retention-days: 7, compression-level: 0 }
+      - name: Allow the emulator to use the processor directly
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Test on an emulated phone
+        uses: reactivecircus/android-emulator-runner@v2
+        env: { PP_SHOTS: shots }
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7_pro
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-front emulated -camera-back emulated
+          script: node tests/android.mjs mobile/android/app/build/outputs/apk/debug/app-debug.apk
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: shots-Android, path: shots, if-no-files-found: ignore, retention-days: 7 }
+
+  iphone:
+    name: iPhone
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run build:web
+      - run: npx cap sync ios
+      - name: Build for iPhone, unsigned
+        working-directory: mobile/ios/App
+        run: |
+          xcodebuild -project App.xcodeproj -scheme App -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/ios" CODE_SIGNING_ALLOWED=NO -quiet build
+          V=$(node -p "require('../../../package.json').version"); mkdir -p "$RUNNER_TEMP/ipa/Payload" "$GITHUB_WORKSPACE/OS Release Packages"
+          cp -R "$RUNNER_TEMP/ios/Build/Products/Release-iphoneos/App.app" "$RUNNER_TEMP/ipa/Payload/"
+          cd "$RUNNER_TEMP/ipa" && zip -qry "$GITHUB_WORKSPACE/OS Release Packages/ProPixel-Studio-$V-iPhone-unsigned.ipa" Payload
+      - name: Start it on a simulated iPhone
+        working-directory: mobile/ios/App
+        run: |
+          mkdir -p "$GITHUB_WORKSPACE/shots"
+          xcodebuild -project App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/sim" CODE_SIGNING_ALLOWED=NO -quiet build
+          ID=$(xcrun simctl list devices available -j | node -e 'const d=JSON.parse(require("fs").readFileSync(0));const a=Object.entries(d.devices).filter(([k])=>/iOS/.test(k)).flatMap(([,v])=>v).filter(x=>/iPhone/.test(x.name));const p=a.find(x=>/Pro$/.test(x.name))||a[0];console.log(p.udid)')
+          xcrun simctl boot "$ID"; xcrun simctl bootstatus "$ID" -b
+          xcrun simctl install "$ID" "$RUNNER_TEMP/sim/Build/Products/Debug-iphonesimulator/App.app"
+          xcrun simctl launch "$ID" studio.propixel.app; sleep 20
+          xcrun simctl io "$ID" screenshot "$GITHUB_WORKSPACE/shots/iphone-home.png"
+          xcrun simctl spawn "$ID" launchctl list | grep -q studio.propixel.app
+      - uses: actions/upload-artifact@v7
+        with: { name: package-iPhone, path: "OS Release Packages/*.ipa", retention-days: 7, compression-level: 0 }
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: shots-iPhone, path: shots, if-no-files-found: ignore, retention-days: 7 }
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [desktop, android, iphone]
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with: { pattern: package-*, merge-multiple: true, path: "OS Release Packages" }
+      - name: Publish
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          cd "OS Release Packages" && rm -f README.md *.blockmap *.yml && sha256sum * > SHA256SUMS.txt
+          gh release create "$GITHUB_REF_NAME" --title "ProPixel Studio ${GITHUB_REF_NAME#v}" --notes-file ../RELEASE-NOTES.md *

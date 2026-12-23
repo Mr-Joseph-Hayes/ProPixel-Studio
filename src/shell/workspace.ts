@@ -1,7 +1,7 @@
 import { APPS, AppCtx, AppId, AppInstance, appDef, Command, homeFor, PROJECT_APP } from '../core/apps';
 import { btn, clamp, fail, fill, h, icon, menu, MenuItem, segmented, toast, typing, resizer } from '../core/ui';
 import { logo } from '../core/icons';
-import { bus, desktop, FileRef, isMac, isPhone, load, modKey, onSetting, pickFiles, refFromBlob, refFromPath, store } from '../core/platform';
+import { bus, desktop, FileRef, isMac, isNative, isPhone, load, modKey, onSetting, pickFiles, refFromBlob, refFromPath, saveAs, store } from '../core/platform';
 import { FILTERS, ext } from '../core/formats';
 import { dropRefs, setOpener, shelf, shelfPanel } from '../core/shelf';
 import { displays, fit, launch, Layout, saved, Screen, SPLITS, STARTERS, starter } from './layout';
@@ -11,7 +11,7 @@ import { openSettings, shortcutsDialog } from './settings';
 interface Cell { el: HTMLElement; head: HTMLElement; body: HTMLElement; bar: HTMLElement; app: AppId | null; live: Map<AppId, { inst: AppInstance; el: HTMLElement; bar: HTMLElement; ctx: AppCtx; title: string }>; pending: Map<AppId, [FileRef[], Record<string, unknown> | undefined][]> }
 
 export async function workspace(host: HTMLElement, q: URLSearchParams) {
-  Object.assign(window, { propixel: { refFromPath, refFromBlob } }); // For automation and tests
+  Object.assign(window, { propixel: { refFromPath, refFromBlob, saveAs } }); // For automation and tests
   let layout: Layout | null = q.get('layout') ? JSON.parse(q.get('layout')!) : null; const displayId = Number(q.get('display') || 0);
   let screen: Screen = layout?.screens.find((s) => s.display === displayId) ?? { display: displayId, split: 'one', apps: [(q.get('apps') as AppId) ?? null] };
   let cells: Cell[] = [], active = 0, solo = -1;
@@ -107,5 +107,19 @@ export async function workspace(host: HTMLElement, q: URLSearchParams) {
   });
   addEventListener('keyup', (e) => { const c = cells[active], a = c?.app; if (a) c.live.get(a)?.inst.keyup?.(e); });
   addEventListener('resize', () => cells.forEach((c) => c.app && c.live.get(c.app)?.inst.resize?.()));
+  if (isNative) {
+    const { onBack, onOpened } = await import('../core/phone');
+    void onOpened((r) => openAny([r]));
+    onBack(() => {
+      const top = [...document.querySelectorAll<HTMLDialogElement>('dialog[open]')].pop();
+      if (top) { top.close(); return true; }
+      const m = document.querySelector('.menu');
+      if (m) { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); m.remove(); return true; }
+      const c = cells[active];
+      if (!c?.app) return false;
+      void show(c, null);
+      return true;
+    });
+  }
   await desktop?.call('hello', apps()); (window as any).__pp = { openIn, cells: () => cells, setLayout: applyLayout, get screen() { return screen; } }; void toast;
 }

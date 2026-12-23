@@ -1,13 +1,14 @@
 {
-  "name": "propixel",
-  "productName": "ProPixel",
-  "version": "0.1.0",
+  "name": "propixel-studio",
+  "productName": "ProPixel Studio",
+  "version": "1.0.0",
   "description": "One dark, precise studio for photos, video, sound and illustration.",
   "author": "Joseph Hayes",
   "license": "MIT",
   "type": "module",
   "main": "dist-electron/main.cjs",
   "devDependencies": {
+    "@capacitor/cli": "^8.7.2",
     "@types/node": "^26.6.12",
     "electron": "^45.8.2",
     "electron-builder": "^26.18.0",
@@ -17,6 +18,12 @@
     "vite": "^8.4.5"
   },
   "dependencies": {
+    "@capacitor/android": "^9.2.1",
+    "@capacitor/app": "^9.0.3",
+    "@capacitor/core": "^9.2.1",
+    "@capacitor/filesystem": "^9.0.0",
+    "@capacitor/ios": "^9.2.1",
+    "@capacitor/share": "^9.0.3",
     "@fontsource/b612": "^5.3.1",
     "@fontsource/b612-mono": "^5.3.1",
     "@fontsource/barlow": "^5.3.1",
@@ -40,6 +47,9 @@
     "build:web": "node scripts/icons.mjs && vite build",
     "build:electron": "esbuild electron/main.ts electron/preload.ts --bundle --platform=node --external:electron --outdir=dist-electron --out-extension:.js=.cjs --format=cjs",
     "build": "npm run build:web && npm run build:electron",
-    "start": "npm run build && electron ."
-  }
+    "start": "npm run build && electron .",
+    "tools": "node scripts/tools.mjs",
+    "package": "npm run build && electron-builder --config electron-builder.config.cjs --publish never"
+  },
+  "homepage": "https://github.com/Mr-Joseph-Hayes/ProPixel-Studio"
 }

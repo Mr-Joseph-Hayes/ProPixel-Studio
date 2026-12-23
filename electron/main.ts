@@ -5,13 +5,16 @@ import fsp from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
 import { Readable } from 'node:stream';
+import { register, unregister } from './defaults';
 
 const DEV_URL = process.env.PROPIXEL_DEV_URL;
 const ROOT = path.join(__dirname, '..');
 const EXE = process.platform === 'win32' ? '.exe' : '';
 
 // Portable builds keep their settings beside the program, so a USB stick carries everything.
-const portableDir = process.env.PORTABLE_EXECUTABLE_DIR || process.env.PROPIXEL_DATA_DIR;
+// The zip versions do the same once a folder named "ProPixel Data" exists there.
+const beside = process.env.APPIMAGE ? path.dirname(process.env.APPIMAGE) : path.dirname(process.execPath);
+const portableDir = process.env.PORTABLE_EXECUTABLE_DIR || process.env.PROPIXEL_DATA_DIR || (app.isPackaged && fs.existsSync(path.join(beside, 'ProPixel Data')) ? beside : '');
 if (portableDir) {
   const dir = process.env.PROPIXEL_DATA_DIR || path.join(portableDir, 'ProPixel Data');
   try { fs.mkdirSync(dir, { recursive: true }); app.setPath('userData', dir); } catch { /* read-only media: use the default */ }
@@ -406,9 +409,12 @@ function ipc() {
     for (let i = 0; i < 6 && !l.length; i++) { if (i) await new Promise((r) => setTimeout(r, 250)); l = await desktopCapturer.getSources({ types: ['screen', 'window'], thumbnailSize: { width: 320, height: 200 } }); }
     return l.map((s) => ({ id: s.id, name: s.name, thumb: s.thumbnail.toDataURL() }));
   });
-  h('default-viewer', async () => {
-    if (process.platform === 'win32') { await shell.openExternal('ms-settings:defaultapps'); return 'settings'; }
-    return 'manual';
+  h('default-viewer', async (_e, on = true) => {
+    if (!on) { await unregister(); return 'done'; }
+    if (!app.isPackaged) return 'manual';
+    const next = await register(process.env.PORTABLE_EXECUTABLE_FILE || process.env.APPIMAGE || process.execPath, path.join(process.resourcesPath, 'icon.png'));
+    if (next === 'settings') await shell.openExternal('ms-settings:defaultapps?registeredAppUser=ProPixel%20Studio');
+    return next;
   });
 }
 const lastLine = (s: string) => s.trim().split('\n').filter((l) => !/^(out_|frame=|progress=)/.test(l)).slice(-2).join(' ') || 'The conversion stopped unexpectedly';

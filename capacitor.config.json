@@ -1,0 +1,8 @@
+{
+  "appId": "studio.propixel.app",
+  "appName": "ProPixel Studio",
+  "webDir": "dist",
+  "backgroundColor": "#040506",
+  "android": { "path": "mobile/android", "minWebViewVersion": 113 },
+  "ios": { "path": "mobile/ios", "contentInset": "never" }
+}

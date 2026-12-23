@@ -1,5 +1,5 @@
 import { openApp, DESK, SAMPLES, shot, wait, check, finish } from './harness.mjs'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
-const { app, page, errors } = await openApp('photo', [SAMPLES + '/sony.arw', SAMPLES + '/astronaut.png', SAMPLES + '/coffee.png'], { displays: DESK }); const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ph-')); const key = (k) => page.keyboard.press(k);
+const { app, page, errors } = await openApp('photo', [SAMPLES + '/chart.dng', SAMPLES + '/astronaut.png', SAMPLES + '/coffee.png'], { displays: DESK }); const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ph-')); const key = (k) => page.keyboard.press(k);
 await wait(5000); await page.evaluate(() => { window.L = () => document.querySelector('.app-photo').pp.layers; }); await shot(page, 'ph1'); await page.locator('.app-photo .cellt').nth(2).dblclick(); await wait(9000); await shot(page, 'ph2'); check('RAW opens in Develop', await page.locator('.app-photo .iv-stage canvas').first().isVisible());
 await key('m'); await wait(300); await shot(page, 'ph3'); await key('m'); await key('c'); await wait(500); await shot(page, 'ph4'); await key('c');
 await page.locator('.app-photo .cellt').nth(0).click(); await wait(1500); await page.locator('.app-bar .seg, .app-bar').getByText('Layers', { exact: true }).first().click(); await wait(1500);
