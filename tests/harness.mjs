@@ -8,7 +8,7 @@ export async function launch(files = [], o = {}) {
   const env = { ...process.env, PROPIXEL_DATA_DIR: data, PROPIXEL_MULTI: '1', ...(o.displays ? { PROPIXEL_TEST_DISPLAYS: JSON.stringify(o.displays) } : {}) };
   const app = await _electron.launch({ executablePath: o.exe ?? path.join(ROOT, 'node_modules/electron/dist/electron'), args: [...(o.exe ? [] : [ROOT]), '--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', ...files], env });
   const errors = []; const hook = (p) => { p.on('pageerror', (e) => errors.push(String(e.stack ?? e).slice(0, 700))); p.on('console', (m) => { if (['error', 'warning'].includes(m.type()) && !/Autofill|GPU stall|GL Driver|swiftshader|willReadFrequently/i.test(m.text())) errors.push(m.text().slice(0, 600)); }); }; app.on('window', hook);
-  const page = await app.firstWindow(); page.setDefaultTimeout(6000); hook(page); await page.waitForLoadState('domcontentloaded'); return { app, page, errors, data };
+  if (process.env.PP_LOG) app.process().stderr.on('data', (d) => process.stderr.write(d)); const page = await app.firstWindow(); page.setDefaultTimeout(6000); hook(page); await page.waitForLoadState('domcontentloaded'); return { app, page, errors, data };
 }
 /** Starts the workspace with one app showing, and opens the files in it. */
 export async function openApp(id, files = [], o = {}) {

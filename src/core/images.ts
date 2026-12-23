@@ -95,9 +95,11 @@ async function makeThumb(r: FileRef, size: number): Promise<Blob> {
   const s = Math.min(1, size / Math.max(w, h)), c = new OffscreenCanvas(Math.max(1, Math.round(w * s)), Math.max(1, Math.round(h * s))), x = c.getContext('2d')!; x.imageSmoothingQuality = 'high'; x.drawImage(src, 0, 0, c.width, c.height); if (src instanceof ImageBitmap) src.close(); return c.convertToBlob({ type: 'image/webp', quality: 0.82 });
 }
 async function videoFrame(r: FileRef): Promise<{ src: CanvasImageSource; w: number; h: number }> {
+  const viaFfmpeg = async () => { const grab = (at: string[]) => ffmpegBytes([...at, '-i', 'in:' + r.path, '-frames:v', '1', '-vf', 'scale=640:-2', '-c:v', 'png', '-f', 'image2pipe']); let x = await grab(['-ss', '1']).catch(() => new ArrayBuffer(0)); if (!x.byteLength) x = await grab([]); const b = await decoder(x, 'image/png'); return { src: b, w: b.width, h: b.height }; };
+  if (desktop && r.path) return viaFfmpeg(); // Reads every codec, and does not wait for a hidden video element.
   const v = document.createElement('video'); v.muted = true; v.preload = 'auto'; v.src = urlOf(r);
   try { await once(v, 'loadeddata', 6000); v.currentTime = Math.min(v.duration * 0.1 || 0, 5); await once(v, 'seeked', 5000); if (!v.videoWidth) throw 0; return { src: v, w: v.videoWidth, h: v.videoHeight }; }
-  catch { if (!desktop || !r.path) throw new Error('No preview'); const b = await decoder(await ffmpegBytes(['-ss', '1', '-i', 'in:' + r.path, '-frames:v', '1', '-vf', 'scale=640:-2', '-c:v', 'png', '-f', 'image2pipe']).then(async (x) => (x.byteLength ? x : ffmpegBytes(['-i', 'in:' + r.path, '-frames:v', '1', '-vf', 'scale=640:-2', '-c:v', 'png', '-f', 'image2pipe']))), 'image/png'); return { src: b, w: b.width, h: b.height }; }
+  catch { throw new Error('No preview'); }
 }
 export const once = (t: EventTarget, ev: string, ms = 0) => new Promise<void>((res, rej) => { const k = ms ? setTimeout(() => rej(new Error('Timed out')), ms) : 0; t.addEventListener(ev, () => { clearTimeout(k); res(); }, { once: true }); t.addEventListener('error', () => { clearTimeout(k); rej(new Error('Could not play this file')); }, { once: true }); });
 
