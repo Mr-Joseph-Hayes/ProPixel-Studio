@@ -27,7 +27,7 @@ export async function loadPicture(r: FileRef, quick = false): Promise<Picture> {
 }
 const sniff = (b: ArrayBuffer) => { const s = new TextDecoder('latin1').decode(b.slice(4, 12)); return /ftyp(heic|heix|mif1|msf1|hevc)/.test(s) ? 'heic' : ''; };
 const isAnimatedWebp = (b: ArrayBuffer) => new TextDecoder('latin1').decode(b.slice(0, 64)).includes('ANIM');
-async function heic(buf: ArrayBuffer): Promise<Picture> { const { heicTo } = await import('heic-to'); const b = (await heicTo({ blob: new Blob([buf]), type: 'bitmap' } as never)) as unknown as ImageBitmap; return { source: b, width: b.width, height: b.height, linear: false }; }
+async function heic(buf: ArrayBuffer): Promise<Picture> { const { heicTo } = await import('heic-to/csp'); const b = (await heicTo({ blob: new Blob([buf]), type: 'bitmap' } as never)) as unknown as ImageBitmap; return { source: b, width: b.width, height: b.height, linear: false }; }
 async function loadSvg(r: FileRef): Promise<Picture> {
   const i = new Image(); i.src = urlOf(r); await i.decode(); let w = i.naturalWidth || 1024, h = i.naturalHeight || 1024; const s = Math.max(1, Math.min(8, 2048 / Math.max(w, h))); w = Math.round(w * s); h = Math.round(h * s);
   const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d')!.drawImage(i, 0, 0, w, h); return { source: c, width: w, height: h, linear: false };
