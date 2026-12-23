@@ -14,6 +14,7 @@
     "electron-builder": "^26.18.0",
     "esbuild": "^0.28.2",
     "playwright": "^1.66.1",
+    "prettier": "^3.10.3",
     "typescript": "^7.1.2",
     "vite": "^8.4.5"
   },
@@ -49,7 +50,9 @@
     "build": "npm run build:web && npm run build:electron",
     "start": "npm run build && electron .",
     "tools": "node scripts/tools.mjs",
-    "package": "npm run build && electron-builder --config electron-builder.config.cjs --publish never"
+    "package": "npm run build && electron-builder --config electron-builder.config.cjs --publish never",
+    "format": "prettier --write src electron tests scripts",
+    "test": "node tests/run.mjs"
   },
   "homepage": "https://github.com/Mr-Joseph-Hayes/ProPixel-Studio"
 }

@@ -26,18 +26,36 @@ module.exports = {
   artifactName: 'ProPixel-Studio-${version}-${os}-${arch}.${ext}',
   win: { icon: 'build/icon.ico', target: ['portable', 'zip'] },
   portable: { artifactName: 'ProPixel-Studio-${version}-Windows-Portable.${ext}', unpackDirName: 'ProPixelStudio-${version}' },
-  linux: { icon: 'build/icon.png', category: 'AudioVideo', target: ['AppImage', 'tar.gz'], executableName: 'propixel-studio', artifactName: 'ProPixel-Studio-${version}-Linux-${arch}.${ext}' },
+  linux: {
+    icon: 'build/icon.png',
+    category: 'AudioVideo',
+    target: ['AppImage', 'tar.gz'],
+    executableName: 'propixel-studio',
+    artifactName: 'ProPixel-Studio-${version}-Linux-${arch}.${ext}',
+  },
   mac: {
-    icon: 'build/icon-mac.png', category: 'public.app-category.photography', target: ['zip'], identity: null, hardenedRuntime: false, darkModeSupport: true,
+    icon: 'build/icon-mac.png',
+    category: 'public.app-category.photography',
+    target: ['zip'],
+    identity: null,
+    hardenedRuntime: false,
+    darkModeSupport: true,
     artifactName: 'ProPixel-Studio-${version}-Mac-${arch}.${ext}',
     extendInfo: {
       NSCameraUsageDescription: 'Webcam Studio records your camera when you turn it on.',
       NSMicrophoneUsageDescription: 'Sound Studio and Webcam Studio record your microphone when you turn it on.',
     },
   },
-  fileAssociations: Object.entries(kinds).map(([name, ext]) => ({ ext: ext.split(' '), name: `ProPixel ${name}`, role: name === 'Project' ? 'Editor' : 'Viewer' })),
+  fileAssociations: Object.entries(kinds).map(([name, ext]) => ({
+    ext: ext.split(' '),
+    name: `ProPixel ${name}`,
+    role: name === 'Project' ? 'Editor' : 'Viewer',
+  })),
   // Apple Silicon only starts programs that carry a signature. Without a paid certificate this is the free local kind.
   afterPack: async (c) => {
-    if (c.electronPlatformName === 'darwin' && process.platform === 'darwin') execFileSync('codesign', ['--force', '--deep', '--sign', '-', `${c.appOutDir}/${c.packager.appInfo.productFilename}.app`], { stdio: 'inherit' });
+    if (c.electronPlatformName === 'darwin' && process.platform === 'darwin')
+      execFileSync('codesign', ['--force', '--deep', '--sign', '-', `${c.appOutDir}/${c.packager.appInfo.productFilename}.app`], {
+        stdio: 'inherit',
+      });
   },
 };

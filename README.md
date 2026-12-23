@@ -86,7 +86,7 @@ To make it your viewer, open **Studio Settings** and choose **Make it my viewer*
 
 | | Opens | Saves |
 | --- | --- | --- |
-| **Pictures** | JPEG, PNG, WebP, AVIF, HEIC, TIFF, PSD, EXR, HDR, GIF, SVG, JPEG XL, JPEG 2000 and more, plus RAW such as DNG, CR2, CR3, NEF, ARW, RAF, RW2, ORF | JPEG, PNG, WebP, AVIF, TIFF, PSD, SVG, PDF |
+| **Pictures** | JPEG, PNG, WebP, AVIF, HEIC, TIFF, PSD, EXR, HDR, GIF, SVG, JPEG XL, JPEG 2000 and more, plus RAW such as DNG, CR2, CR3, NEF, ARW, RAF, RW2, ORF | JPEG, PNG, WebP, TIFF, PSD, SVG, PDF |
 | **Video** | MP4, MOV, MKV, WebM, AVI, MXF, MPEG, WMV and more, with H.264, H.265, AV1, VP9, ProRes, DNxHR | H.264, H.265, AV1, VP9, ProRes 422 HQ, ProRes 4444, DNxHR, CineForm, FFV1, GIF |
 | **Sound** | WAV, MP3, FLAC, AAC, Ogg, Opus, AC-3, E-AC-3 and more | WAV up to 32-bit float and 12 channels, FLAC, MP3, AAC, Opus, Ogg, Apple Lossless, AC-3, E-AC-3 |
 

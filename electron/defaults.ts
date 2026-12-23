@@ -30,7 +30,8 @@ export function registryFile(exe: string, remove = false): string {
   const drop = (k: string) => lines.push(`[-${ROOT_KEY}\\${k}]`, '');
   if (remove) {
     for (const [id] of TYPES) drop(`Classes\\ProPixelStudio.${id}`);
-    for (const [id, , set] of TYPES) for (const e of set) lines.push(`[${ROOT_KEY}\\Classes\\.${e}\\OpenWithProgids]`, `"ProPixelStudio.${id}"=-`, '');
+    for (const [id, , set] of TYPES)
+      for (const e of set) lines.push(`[${ROOT_KEY}\\Classes\\.${e}\\OpenWithProgids]`, `"ProPixelStudio.${id}"=-`, '');
     drop('ProPixelStudio');
     lines.push(`[${ROOT_KEY}\\RegisteredApplications]`, `${q(NAME)}=-`, '');
     return lines.join('\r\n');
@@ -41,15 +42,26 @@ export function registryFile(exe: string, remove = false): string {
     key(`Classes\\ProPixelStudio.${id}\\shell\\open`, { FriendlyAppName: NAME });
     key(`Classes\\ProPixelStudio.${id}\\shell\\open\\command`, { '': `"${exe}" "%1"` });
   }
-  key('ProPixelStudio\\Capabilities', { ApplicationName: NAME, ApplicationDescription: 'Pictures, video, sound and illustration in one studio.', ApplicationIcon: `${exe},0` });
+  key('ProPixelStudio\\Capabilities', {
+    ApplicationName: NAME,
+    ApplicationDescription: 'Pictures, video, sound and illustration in one studio.',
+    ApplicationIcon: `${exe},0`,
+  });
   const assoc: Record<string, string> = {};
-  for (const [id, , set] of TYPES) for (const e of set) { assoc['.' + e] = `ProPixelStudio.${id}`; key(`Classes\\.${e}\\OpenWithProgids`, { [`ProPixelStudio.${id}`]: '' }); }
+  for (const [id, , set] of TYPES)
+    for (const e of set) {
+      assoc['.' + e] = `ProPixelStudio.${id}`;
+      key(`Classes\\.${e}\\OpenWithProgids`, { [`ProPixelStudio.${id}`]: '' });
+    }
   key('ProPixelStudio\\Capabilities\\FileAssociations', assoc);
   key('RegisteredApplications', { [NAME]: 'Software\\ProPixelStudio\\Capabilities' });
   return lines.join('\r\n');
 }
 
-const MIME = 'image/jpeg image/png image/gif image/webp image/bmp image/tiff image/avif image/heic image/heif image/svg+xml image/vnd.adobe.photoshop image/x-exr image/x-adobe-dng image/x-canon-cr2 image/x-canon-cr3 image/x-nikon-nef image/x-sony-arw image/x-fuji-raf image/x-olympus-orf image/x-panasonic-rw2 video/mp4 video/quicktime video/x-matroska video/webm video/x-msvideo video/mpeg video/mp2t video/x-ms-wmv audio/mpeg audio/flac audio/x-wav audio/mp4 audio/ogg audio/aac'.split(' ');
+const MIME =
+  'image/jpeg image/png image/gif image/webp image/bmp image/tiff image/avif image/heic image/heif image/svg+xml image/vnd.adobe.photoshop image/x-exr image/x-adobe-dng image/x-canon-cr2 image/x-canon-cr3 image/x-nikon-nef image/x-sony-arw image/x-fuji-raf image/x-olympus-orf image/x-panasonic-rw2 video/mp4 video/quicktime video/x-matroska video/webm video/x-msvideo video/mpeg video/mp2t video/x-ms-wmv audio/mpeg audio/flac audio/x-wav audio/mp4 audio/ogg audio/aac'.split(
+    ' ',
+  );
 
 /** Returns what the person has to do next: pick it in the system settings, or nothing. */
 export async function register(exe: string, icon: string): Promise<'settings' | 'done' | 'manual'> {
@@ -60,7 +72,19 @@ export async function register(exe: string, icon: string): Promise<'settings' | 
   if (process.platform === 'linux') {
     const dir = path.join(process.env.XDG_DATA_HOME || path.join(os.homedir(), '.local/share'), 'applications');
     await fsp.mkdir(dir, { recursive: true });
-    await fsp.writeFile(path.join(dir, 'propixel-studio.desktop'), ['[Desktop Entry]', 'Type=Application', `Name=${NAME}`, `Exec="${exe}" %F`, `Icon=${icon}`, 'Categories=Graphics;AudioVideo;', `MimeType=${MIME.join(';')};`, ''].join('\n'));
+    await fsp.writeFile(
+      path.join(dir, 'propixel-studio.desktop'),
+      [
+        '[Desktop Entry]',
+        'Type=Application',
+        `Name=${NAME}`,
+        `Exec="${exe}" %F`,
+        `Icon=${icon}`,
+        'Categories=Graphics;AudioVideo;',
+        `MimeType=${MIME.join(';')};`,
+        '',
+      ].join('\n'),
+    );
     await run('xdg-mime', ['default', 'propixel-studio.desktop', ...MIME]);
     return 'done';
   }
@@ -69,7 +93,10 @@ export async function register(exe: string, icon: string): Promise<'settings' | 
 
 export async function unregister(): Promise<void> {
   if (process.platform === 'win32') await importReg(registryFile('', true));
-  if (process.platform === 'linux') await fsp.rm(path.join(process.env.XDG_DATA_HOME || path.join(os.homedir(), '.local/share'), 'applications/propixel-studio.desktop'), { force: true });
+  if (process.platform === 'linux')
+    await fsp.rm(path.join(process.env.XDG_DATA_HOME || path.join(os.homedir(), '.local/share'), 'applications/propixel-studio.desktop'), {
+      force: true,
+    });
 }
 
 async function importReg(text: string) {

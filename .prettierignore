@@ -1,0 +1,10 @@
+dist
+dist-electron
+OS Release Packages
+vendor
+mobile
+docs
+public
+src/core/icons.gen.ts
+package-lock.json
+*.md

@@ -29,7 +29,24 @@ async function* parts(b: Blob) {
   }
 }
 
-const TYPES: Record<string, string> = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', avif: 'image/avif', tif: 'image/tiff', tiff: 'image/tiff', svg: 'image/svg+xml', psd: 'image/vnd.adobe.photoshop', mp4: 'video/mp4', webm: 'video/webm', mov: 'video/quicktime', wav: 'audio/x-wav', mp3: 'audio/mpeg', m4a: 'audio/mp4', pdf: 'application/pdf' };
+const TYPES: Record<string, string> = {
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  png: 'image/png',
+  webp: 'image/webp',
+  avif: 'image/avif',
+  tif: 'image/tiff',
+  tiff: 'image/tiff',
+  svg: 'image/svg+xml',
+  psd: 'image/vnd.adobe.photoshop',
+  mp4: 'video/mp4',
+  webm: 'video/webm',
+  mov: 'video/quicktime',
+  wav: 'audio/x-wav',
+  mp3: 'audio/mpeg',
+  m4a: 'audio/mp4',
+  pdf: 'application/pdf',
+};
 
 /** Android: straight to the gallery. iPhone: to Files, then the share sheet, which offers Photos. */
 export async function saveOnPhone(name: string, data: Blob): Promise<{ where: string }> {
@@ -62,7 +79,8 @@ export async function onOpened(fn: (r: FileRef) => void) {
     const d = android ? await gallery.describe({ url }).catch(() => ({}) as { name?: string }) : {};
     const name = d.name ?? decodeURIComponent(url.split('/').pop() ?? 'file');
     const b = await (await fetch(Capacitor.convertFileSrc(url))).blob();
-    const kind = kindOf(name) === 'other' ? '.' + (b.type.split('/')[1] ?? '').replace('jpeg', 'jpg').replace('quicktime', 'mov').replace(/\+.*/, '') : '';
+    const kind =
+      kindOf(name) === 'other' ? '.' + (b.type.split('/')[1] ?? '').replace('jpeg', 'jpg').replace('quicktime', 'mov').replace(/\+.*/, '') : '';
     fn(refFromBlob(b, name + kind));
   };
   await App.addListener('appUrlOpen', (e) => void take(e.url).catch(console.error));
@@ -72,5 +90,7 @@ export async function onOpened(fn: (r: FileRef) => void) {
 
 /** Android's back button: close what is on top, then go home, then leave. */
 export function onBack(fn: () => boolean) {
-  void App.addListener('backButton', () => { if (!fn()) void App.exitApp(); });
+  void App.addListener('backButton', () => {
+    if (!fn()) void App.exitApp();
+  });
 }
