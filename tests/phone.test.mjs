@@ -57,7 +57,11 @@ async function phone(o = {}) {
   const p = await c.newPage();
   p.setDefaultTimeout(6000);
   if (safari) p.on('console', (m) => m.type() === 'error' && console.log('       console:', m.text().slice(0, 300)));
-  p.on('pageerror', (e) => errors.push(String(e.stack ?? e).slice(0, 500)));
+  // Safari can report a rejected promise with no text at all, so say what it was.
+  await p.addInitScript(() =>
+    addEventListener('unhandledrejection', (e) => console.error('rejected:', String(e.reason), e.reason?.name, e.reason?.message, e.reason?.stack)),
+  );
+  p.on('pageerror', (e) => errors.push(`${p.url().split('=').pop()}: ${e.name} ${e.message} ${e.stack}`.slice(0, 600)));
   return p;
 }
 const p = await phone();

@@ -96,7 +96,17 @@ The formats list in Studio Settings shows what your own device can do. Phones us
 
 ## Tested on
 
-@@TESTED@@
+Every change is built and tested automatically by [GitHub Actions](../../actions/workflows/build.yml), on the finished packages rather than on the source code.
+
+| System | What was tested | Not tested yet |
+| --- | --- | --- |
+| **Windows** (Windows Server, 64-bit) | All seven apps, three monitors, recording, playing, editing, exporting | NVIDIA, AMD and Intel video encoders |
+| **Linux** (Ubuntu, 64-bit) | The same tests | Other distributions |
+@@MAC@@
+| **Android** (emulated phone) | Every app opens, a photo opens from another app, a picture saves to the gallery | A real phone |
+@@IPHONE@@
+
+The test machines have no graphics card, no speakers and no real camera, so colour on a real screen, sound by ear and speed on real hardware still need people. If something is off on yours, please [open an issue](../../issues).
 
 ## Build it yourself
 

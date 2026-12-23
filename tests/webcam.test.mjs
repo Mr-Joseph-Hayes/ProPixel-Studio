@@ -78,7 +78,14 @@ await step('photo', async () => {
 await step('screen', async () => {
   const n = await page.evaluate(() => window.desktop.call('screens').then((l) => l.length));
   await page.getByRole('radio', { name: 'Screen and camera' }).click();
-  await page.locator('.wc-screens .choice').first().click();
+  await page
+    .locator('.wc-screens .choice')
+    .first()
+    .click({ timeout: 25000 })
+    .catch(async (e) => {
+      await shot(page, 'wc3');
+      throw new Error(`${n} screens, page says: ${await page.evaluate(() => document.querySelector('.toasts, .toast')?.textContent)} ${e}`);
+    });
   await page.waitForFunction(() => A.screen.on, null, { timeout: 8000 });
   await wait(600);
   await shot(page, 'wc3');

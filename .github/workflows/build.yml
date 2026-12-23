@@ -129,7 +129,12 @@ jobs:
           V=$(node -p "require('../../../package.json').version"); mkdir -p "$RUNNER_TEMP/ipa/Payload" "$GITHUB_WORKSPACE/OS Release Packages"
           cp -R "$RUNNER_TEMP/ios/Build/Products/Release-iphoneos/App.app" "$RUNNER_TEMP/ipa/Payload/"
           cd "$RUNNER_TEMP/ipa" && zip -qry "$GITHUB_WORKSPACE/OS Release Packages/ProPixel-Studio-$V-iPhone-unsigned.ipa" Payload
+      - name: Every app in Safari's engine at phone size
+        timeout-minutes: 12
+        env: { PP_ENGINE: webkit, PP_SHOTS: shots }
+        run: npx playwright install webkit && node tests/phone.test.mjs
       - name: Start it on a simulated iPhone
+        if: always()
         timeout-minutes: 20
         working-directory: mobile/ios/App
         run: |
@@ -144,11 +149,6 @@ jobs:
           xcrun simctl terminate "$ID" studio.propixel.app
           (script -q "$RUNNER_TEMP/app.log" xcrun simctl launch --console-pty "$ID" studio.propixel.app < /dev/null > /dev/null 2>&1 &)
           sleep 40; echo "--- what the app said"; cut -c1-600 "$RUNNER_TEMP/app.log" | tail -80; echo "--- end"
-      - name: Every app in Safari's engine at phone size
-        if: always()
-        timeout-minutes: 12
-        env: { PP_ENGINE: webkit, PP_SHOTS: shots }
-        run: npx playwright install webkit && node tests/phone.test.mjs
       - uses: actions/upload-artifact@v7
         with: { name: package-iPhone, path: 'OS Release Packages/*.ipa', retention-days: 7, compression-level: 0 }
       - name: Pictures from the test

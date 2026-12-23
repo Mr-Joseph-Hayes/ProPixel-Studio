@@ -890,9 +890,9 @@ function ipc() {
   h('screens', async () => {
     // The first request after a start can come back empty, so ask again before giving up.
     let l: Electron.DesktopCapturerSource[] = [];
-    for (let i = 0; i < 6 && !l.length; i++) {
-      if (i) await new Promise((r) => setTimeout(r, 250));
-      l = await desktopCapturer.getSources({ types: ['screen', 'window'], thumbnailSize: { width: 320, height: 200 } });
+    for (let i = 0; i < 10 && !l.length; i++) {
+      if (i) await new Promise((r) => setTimeout(r, 300));
+      l = await desktopCapturer.getSources({ types: i % 2 ? ['screen'] : ['screen', 'window'], thumbnailSize: { width: 320, height: 200 } });
     }
     return l.map((s) => ({ id: s.id, name: s.name, thumb: s.thumbnail.toDataURL() }));
   });
