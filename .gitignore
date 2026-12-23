@@ -1,0 +1,7 @@
+node_modules/
+dist/
+dist-electron/
+OS Release Packages/*
+!OS Release Packages/README.md
+*.log
+test-results/
